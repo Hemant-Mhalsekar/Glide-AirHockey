@@ -3,16 +3,9 @@
 import { TABLE, GOAL_WIDTH, PUCK_RADIUS, PADDLE_RADIUS } from '@glide/shared/constants.js';
 import { STATUS } from '@glide/shared/game.js';
 
-export const COLORS = {
-  background: '#070b18',
-  table: '#0c1430',
-  line: 'rgba(148, 163, 255, 0.28)',
-  rail: '#7c8cff',
-  bottom: '#22d3ee', // player 1
-  top: '#f472b6', // player 2
-  puck: '#f8fafc',
-  text: '#f8fafc',
-};
+import { THEMES } from './themes.js';
+
+export { THEMES };
 
 const GOAL_LEFT = (TABLE.width - GOAL_WIDTH) / 2;
 const GOAL_RIGHT = (TABLE.width + GOAL_WIDTH) / 2;
@@ -50,24 +43,98 @@ function glowCircle(ctx, x, y, r, color, blur) {
   ctx.save();
   ctx.shadowColor = color;
   ctx.shadowBlur = blur;
+  if (!blur) {
+    // Flat themes: a thin dark edge so pieces stand out on a light table.
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.35)';
+    ctx.lineWidth = 2;
+  }
   ctx.fillStyle = color;
   ctx.beginPath();
   ctx.arc(x, y, r, 0, Math.PI * 2);
   ctx.fill();
+  if (!blur) ctx.stroke();
   ctx.restore();
 }
 
-function drawTable(ctx) {
+// Textures are built once per theme and reused every frame.
+const textureCache = new Map();
+
+function seeded(seed) {
+  let s = seed >>> 0;
+  return () => (s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32;
+}
+
+function makeTexture(ctx, kind) {
+  if (kind === 'scanlines' || kind === 'holes') {
+    const tile = document.createElement('canvas');
+    tile.width = kind === 'holes' ? 20 : 4;
+    tile.height = kind === 'holes' ? 20 : 4;
+    const t = tile.getContext('2d');
+    if (kind === 'holes') {
+      t.fillStyle = 'rgba(100, 116, 139, 0.35)';
+      t.beginPath();
+      t.arc(10, 10, 1.4, 0, Math.PI * 2);
+      t.fill();
+    } else {
+      t.fillStyle = 'rgba(0, 0, 0, 0.35)';
+      t.fillRect(0, 2, 4, 1);
+    }
+    return { pattern: ctx.createPattern(tile, 'repeat') };
+  }
+  if (kind === 'frost') {
+    // Skate scratches: gentle curves in random directions, the same every time.
+    const rand = seeded(7);
+    const path = new Path2D();
+    for (let i = 0; i < 46; i++) {
+      const x = rand() * TABLE.width;
+      const y = rand() * TABLE.height;
+      const len = 30 + rand() * 90;
+      const angle = rand() * Math.PI;
+      const bend = (rand() - 0.5) * 30;
+      const ex = x + Math.cos(angle) * len;
+      const ey = y + Math.sin(angle) * len;
+      path.moveTo(x, y);
+      path.quadraticCurveTo((x + ex) / 2 + bend, (y + ey) / 2 - bend, ex, ey);
+    }
+    return { path };
+  }
+  return null;
+}
+
+function drawTexture(ctx, theme) {
+  if (!theme.texture) return;
+  if (!textureCache.has(theme.texture)) {
+    textureCache.set(theme.texture, makeTexture(ctx, theme.texture));
+  }
+  const tex = textureCache.get(theme.texture);
+  ctx.save();
+  ctx.beginPath();
+  roundedRect(ctx, 0, 0, TABLE.width, TABLE.height, 18);
+  ctx.clip();
+  if (tex.pattern) {
+    ctx.fillStyle = tex.pattern;
+    ctx.fillRect(0, 0, TABLE.width, TABLE.height);
+  } else if (tex.path) {
+    ctx.strokeStyle = 'rgba(220, 245, 255, 0.12)';
+    ctx.lineWidth = 1.2;
+    ctx.stroke(tex.path);
+  }
+  ctx.restore();
+}
+
+function drawTable(ctx, theme) {
   const { width: W, height: H } = TABLE;
+  const [bottomColor, topColor] = theme.players;
 
   // Surface
-  ctx.fillStyle = COLORS.table;
+  ctx.fillStyle = theme.table;
   ctx.beginPath();
   roundedRect(ctx, 0, 0, W, H, 18);
   ctx.fill();
+  drawTexture(ctx, theme);
 
   // Markings
-  ctx.strokeStyle = COLORS.line;
+  ctx.strokeStyle = theme.line;
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(0, H / 2);
@@ -86,9 +153,9 @@ function drawTable(ctx) {
 
   // Rails with gaps for the goals, glowing.
   ctx.save();
-  ctx.strokeStyle = COLORS.rail;
-  ctx.shadowColor = COLORS.rail;
-  ctx.shadowBlur = 14;
+  ctx.strokeStyle = theme.rail;
+  ctx.shadowColor = theme.rail;
+  ctx.shadowBlur = 14 * theme.glow;
   ctx.lineWidth = 4;
   ctx.lineCap = 'round';
   ctx.beginPath();
@@ -109,15 +176,15 @@ function drawTable(ctx) {
   ctx.save();
   ctx.lineWidth = 6;
   ctx.lineCap = 'round';
-  ctx.shadowBlur = 18;
-  ctx.strokeStyle = COLORS.top;
-  ctx.shadowColor = COLORS.top;
+  ctx.shadowBlur = 18 * theme.glow;
+  ctx.strokeStyle = topColor;
+  ctx.shadowColor = topColor;
   ctx.beginPath();
   ctx.moveTo(GOAL_LEFT, -3);
   ctx.lineTo(GOAL_RIGHT, -3);
   ctx.stroke();
-  ctx.strokeStyle = COLORS.bottom;
-  ctx.shadowColor = COLORS.bottom;
+  ctx.strokeStyle = bottomColor;
+  ctx.shadowColor = bottomColor;
   ctx.beginPath();
   ctx.moveTo(GOAL_LEFT, H + 3);
   ctx.lineTo(GOAL_RIGHT, H + 3);
@@ -125,9 +192,9 @@ function drawTable(ctx) {
   ctx.restore();
 }
 
-function drawPaddle(ctx, paddle, color) {
-  glowCircle(ctx, paddle.x, paddle.y, PADDLE_RADIUS, color, 24);
-  ctx.fillStyle = COLORS.table;
+function drawPaddle(ctx, paddle, color, theme) {
+  glowCircle(ctx, paddle.x, paddle.y, PADDLE_RADIUS, color, 24 * theme.glow);
+  ctx.fillStyle = theme.table;
   ctx.beginPath();
   ctx.arc(paddle.x, paddle.y, PADDLE_RADIUS * 0.62, 0, Math.PI * 2);
   ctx.fill();
@@ -137,35 +204,46 @@ function drawPaddle(ctx, paddle, color) {
   ctx.fill();
 }
 
-function drawTrail(ctx, trail) {
+function drawTrail(ctx, trail, theme) {
   for (let i = 0; i < trail.length; i++) {
     const t = (i + 1) / trail.length;
-    ctx.fillStyle = `rgba(248, 250, 252, ${0.18 * t})`;
+    ctx.fillStyle = `rgba(${theme.trail}, ${0.18 * t})`;
     ctx.beginPath();
     ctx.arc(trail[i].x, trail[i].y, PUCK_RADIUS * (0.4 + 0.6 * t), 0, Math.PI * 2);
     ctx.fill();
   }
 }
 
-function centreText(ctx, text, size, color, y = TABLE.height / 2) {
+function centreText(ctx, text, size, color, glow, y = TABLE.height / 2) {
   ctx.save();
   ctx.font = `800 ${size}px system-ui, -apple-system, Segoe UI, sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = color;
   ctx.shadowColor = color;
-  ctx.shadowBlur = 20;
+  ctx.shadowBlur = 20 * glow;
   ctx.fillText(text, TABLE.width / 2, y);
   ctx.restore();
 }
 
 /**
  * Draw one frame.
- * fx: { trail, shake, flash, flashColor } visual effects owned by the engine.
+ * fx: { trail, shake, flash, flashPlayer } visual effects owned by the engine.
  * flip: turn the table round (online Player 2 sees their own paddle at the bottom).
+ * theme: one of THEMES (colours and texture).
  */
-export function render(ctx, state, view, cssWidth, cssHeight, fx, flip = false) {
-  ctx.fillStyle = COLORS.background;
+export function render(
+  ctx,
+  state,
+  view,
+  cssWidth,
+  cssHeight,
+  fx,
+  flip = false,
+  theme = THEMES.neon,
+) {
+  const [bottomColor, topColor] = theme.players;
+  ctx.fillStyle = theme.background;
   ctx.fillRect(0, 0, cssWidth, cssHeight);
 
   ctx.save();
@@ -179,18 +257,18 @@ export function render(ctx, state, view, cssWidth, cssHeight, fx, flip = false) 
     ctx.translate(TABLE.width, TABLE.height);
     ctx.rotate(Math.PI);
   }
-  drawTable(ctx);
-  drawTrail(ctx, fx.trail);
+  drawTable(ctx, theme);
+  drawTrail(ctx, fx.trail, theme);
   if (state.status !== STATUS.GOAL) {
-    glowCircle(ctx, state.puck.x, state.puck.y, PUCK_RADIUS, COLORS.puck, 18);
+    glowCircle(ctx, state.puck.x, state.puck.y, PUCK_RADIUS, theme.puck, 18 * theme.glow);
   }
-  drawPaddle(ctx, state.paddles[0], COLORS.bottom);
-  drawPaddle(ctx, state.paddles[1], COLORS.top);
+  drawPaddle(ctx, state.paddles[0], bottomColor, theme);
+  drawPaddle(ctx, state.paddles[1], topColor, theme);
 
   if (fx.flash > 0) {
     ctx.save();
     ctx.globalAlpha = Math.min(0.35, fx.flash);
-    ctx.fillStyle = fx.flashColor;
+    ctx.fillStyle = fx.flashPlayer === 1 ? topColor : bottomColor;
     ctx.beginPath();
     roundedRect(ctx, 0, 0, TABLE.width, TABLE.height, 18);
     ctx.fill();
@@ -200,10 +278,10 @@ export function render(ctx, state, view, cssWidth, cssHeight, fx, flip = false) 
 
   if (state.status === STATUS.COUNTDOWN) {
     const n = Math.ceil(state.timer);
-    centreText(ctx, n > 0 ? String(n) : 'GO', 96, COLORS.text);
+    centreText(ctx, n > 0 ? String(n) : 'GO', 96, theme.text, theme.glow);
   } else if (state.status === STATUS.GOAL) {
-    const color = state.lastScorer === 0 ? COLORS.bottom : COLORS.top;
-    centreText(ctx, 'GOAL!', 72, color);
+    const color = state.lastScorer === 0 ? bottomColor : topColor;
+    centreText(ctx, 'GOAL!', 72, color, Math.max(theme.glow, 0.4));
   }
 
   ctx.restore();

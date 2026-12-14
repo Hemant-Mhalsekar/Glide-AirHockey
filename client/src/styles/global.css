@@ -865,3 +865,87 @@ input[type='range']:disabled {
     flex-basis: 100%;
   }
 }
+
+/* ---------- Table themes ---------- */
+
+.theme-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 6px 0 10px;
+}
+
+.theme-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 10px;
+  border-radius: 14px;
+  border: 1px solid rgba(148, 163, 255, 0.25);
+  background: rgba(7, 11, 24, 0.5);
+  text-align: left;
+}
+
+.theme-card.active {
+  border-color: var(--bottom);
+  box-shadow: 0 0 14px rgba(34, 211, 238, 0.35);
+}
+
+.theme-card:focus-visible {
+  outline: 3px solid var(--bottom);
+  outline-offset: 3px;
+}
+
+.theme-name {
+  font-weight: 800;
+}
+
+/* A tiny table drawn with the theme's colours. */
+.theme-preview {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 8px;
+  border: 2px solid var(--t-rail);
+  background:
+    linear-gradient(var(--t-line), var(--t-line)) center / 100% 2px no-repeat,
+    var(--t-table);
+  box-shadow: var(--t-glow) var(--t-rail);
+  overflow: hidden;
+}
+
+.tp-paddle,
+.tp-puck {
+  position: absolute;
+  border-radius: 50%;
+}
+
+.tp-paddle {
+  width: 16%;
+  aspect-ratio: 1;
+  border: 4px solid;
+}
+
+.tp-top {
+  top: 12%;
+  left: 30%;
+  border-color: var(--t-p2);
+  box-shadow: var(--t-glow) var(--t-p2);
+}
+
+.tp-bottom {
+  bottom: 12%;
+  right: 30%;
+  border-color: var(--t-p1);
+  box-shadow: var(--t-glow) var(--t-p1);
+}
+
+.tp-puck {
+  top: 44%;
+  left: 44%;
+  width: 7%;
+  aspect-ratio: 1;
+  background: var(--t-puck);
+  box-shadow: var(--t-glow) var(--t-puck);
+}

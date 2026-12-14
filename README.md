@@ -35,7 +35,7 @@ Neon air hockey in your browser. Built with React, HTML Canvas and plain JavaScr
 
 First to 7 goals wins. A slow puck stuck in one half for 5 seconds goes to the other player.
 
-**Settings** (on the home screen): sound on/off and volume, screen shake and goal flash (off by default if your device asks for reduced motion), puck trail, the computer's default difficulty, and phone-controller vibration. They're saved in your browser.
+**Settings** (on the home screen): four table themes (Neon, Ice, Retro, Classic), sound on/off and volume, screen shake and goal flash (off by default if your device asks for reduced motion), puck trail, the computer's default difficulty, and phone-controller vibration. They're saved in your browser.
 
 **Browsers:** current Chrome, Edge, Firefox and Safari (desktop, iPhone and Android). Safari 16 or newer is needed. Phone vibration doesn't work on iPhone (Safari doesn't support it).
 
