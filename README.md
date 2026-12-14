@@ -86,6 +86,6 @@ The website goes on **Vercel** and the game server on **Render** (Vercel can't k
 **2. Website on Vercel**
 
 - On [vercel.com](https://vercel.com), choose **Add New → Project** and import this repo. `vercel.json` handles the build.
-- Under **Settings → Environment Variables**, add `VITE_SERVER_URL` = your Render URL, then redeploy.
+- Under **Settings → Environment Variables**, add `SERVER_URL` = your Render URL, then redeploy.
 
 The free Render plan sleeps after about 15 minutes idle, so the first phone game after a break can take up to a minute to connect.
