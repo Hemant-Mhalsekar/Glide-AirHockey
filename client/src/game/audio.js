@@ -1,30 +1,16 @@
 // Small synthesized sounds with the Web Audio API, so no sound files are needed.
 // Browsers block audio until the first click or tap, so call unlock() from a button.
 
-const STORAGE_KEY = 'glide:muted';
+import { getSettings, updateSettings } from '../settings.js';
 
 let ctx = null;
-let muted = readMuted();
-
-function readMuted() {
-  try {
-    return localStorage.getItem(STORAGE_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
 
 export function isMuted() {
-  return muted;
+  return !getSettings().sound;
 }
 
 export function setMuted(value) {
-  muted = value;
-  try {
-    localStorage.setItem(STORAGE_KEY, value ? '1' : '0');
-  } catch {
-    // Storage may be unavailable (private mode); sound still toggles for this visit.
-  }
+  updateSettings({ sound: !value });
 }
 
 export function unlock() {
@@ -37,7 +23,9 @@ export function unlock() {
 }
 
 function tone({ freq, endFreq = freq, duration, type = 'sine', volume = 0.2, delay = 0 }) {
-  if (muted || !ctx || ctx.state !== 'running') return;
+  const { sound, volume: master } = getSettings();
+  if (!sound || master <= 0 || !ctx || ctx.state !== 'running') return;
+  volume *= master;
   const t0 = ctx.currentTime + delay;
   const osc = ctx.createOscillator();
   const gain = ctx.createGain();

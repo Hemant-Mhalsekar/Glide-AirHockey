@@ -5,6 +5,7 @@ import Game from './screens/Game.jsx';
 import Pad from './screens/Pad.jsx';
 import PadLobby from './screens/PadLobby.jsx';
 import OnlineLobby from './screens/OnlineLobby.jsx';
+import Settings from './screens/Settings.jsx';
 import { createPadHost } from './net/padHost.js';
 import { createOnlineClient } from './net/onlineClient.js';
 
@@ -12,6 +13,8 @@ import { createOnlineClient } from './net/onlineClient.js';
 const padMatch = window.location.pathname.match(/^\/pad\/?([A-Za-z0-9]*)/);
 // A friend's invite link: /join/CODE opens the online lobby and joins that room.
 const joinMatch = window.location.pathname.match(/^\/join\/([A-Za-z0-9]+)/);
+// /?demo: computer vs computer, used to record the README screenshots and GIF.
+const demo = new URLSearchParams(window.location.search).has('demo');
 
 // A tiny screen router: React only handles menus; the match is a canvas.
 export default function App() {
@@ -20,8 +23,14 @@ export default function App() {
 }
 
 function BigScreen() {
-  const [screen, setScreen] = useState(joinMatch ? 'online' : 'home');
-  const [setup, setSetup] = useState(joinMatch ? { mode: 'online' } : { mode: 'local' });
+  const [screen, setScreen] = useState(joinMatch ? 'online' : demo ? 'game' : 'home');
+  const [setup, setSetup] = useState(
+    joinMatch
+      ? { mode: 'online' }
+      : demo
+        ? { mode: 'demo', difficulty: 'hard' }
+        : { mode: 'local' },
+  );
   const [padHost, setPadHost] = useState(null);
   const [onlineClient, setOnlineClient] = useState(() => (joinMatch ? createOnlineClient() : null));
   const [joinCode, setJoinCode] = useState(joinMatch?.[1] ?? null);
@@ -104,5 +113,7 @@ function BigScreen() {
     );
   }
 
-  return <Home onPlay={() => setScreen('mode')} />;
+  if (screen === 'settings') return <Settings onBack={() => setScreen('home')} />;
+
+  return <Home onPlay={() => setScreen('mode')} onSettings={() => setScreen('settings')} />;
 }

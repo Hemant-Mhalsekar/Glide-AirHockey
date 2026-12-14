@@ -102,7 +102,7 @@ export function createOnlineClient(onChange) {
    */
   function sample() {
     if (!snapshots.length) return null;
-    const latest = snapshots.at(-1).snap;
+    const latest = snapshots[snapshots.length - 1].snap;
     // The fastest-arriving recent snapshot tells us the clock offset best.
     const offset = Math.min(...offsets.map((o) => o.value));
     const renderT = performance.now() - offset - ONLINE.INTERPOLATION_DELAY_MS;

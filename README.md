@@ -2,6 +2,18 @@
 
 Neon air hockey in your browser. Built with React, HTML Canvas and plain JavaScript physics.
 
+<p align="center">
+  <img src="docs/gameplay.gif" alt="Glide gameplay: the computer plays itself, ending in a goal" width="320">
+</p>
+
+| Home                                      | Modes                                        | Online room                                                       |
+| ----------------------------------------- | -------------------------------------------- | ----------------------------------------------------------------- |
+| ![Home screen](docs/screenshots/home.png) | ![Choose a mode](docs/screenshots/modes.png) | ![Online room with share link](docs/screenshots/online-lobby.png) |
+
+| Phone controllers                                                        | Settings (phone)                                             | In game                                           |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------ | ------------------------------------------------- |
+| ![QR code lobby for phone controllers](docs/screenshots/phone-lobby.png) | ![Settings screen on a phone](docs/screenshots/settings.png) | ![A match in progress](docs/screenshots/game.png) |
+
 ## Play modes
 
 | Mode                                   | Status      |
@@ -22,6 +34,10 @@ Neon air hockey in your browser. Built with React, HTML Canvas and plain JavaScr
 | Pause                   | `Esc` or `P` | Pause button             |
 
 First to 7 goals wins. A slow puck stuck in one half for 5 seconds goes to the other player.
+
+**Settings** (on the home screen): sound on/off and volume, screen shake and goal flash (off by default if your device asks for reduced motion), puck trail, the computer's default difficulty, and phone-controller vibration. They're saved in your browser.
+
+**Browsers:** current Chrome, Edge, Firefox and Safari (desktop, iPhone and Android). Safari 16 or newer is needed. Phone vibration doesn't work on iPhone (Safari doesn't support it).
 
 ## Run it
 
@@ -68,6 +84,10 @@ If phones can't connect, check that your laptop's firewall allows Node.js on por
 | `npm run lint`       | Check code with ESLint                        |
 | `npm run format`     | Format code with Prettier                     |
 
+### Demo mode
+
+Open `/?demo` to watch the computer play itself (Medium vs Hard). It's how the GIF above was recorded.
+
 ## Project structure
 
 ```
@@ -80,12 +100,14 @@ shared/            Pure game logic: no DOM, canvas or sockets (the server will r
 client/            React + Vite web app
   src/game/        engine.js (loop), render.js (canvas), input.js, audio.js
   src/net/         Socket connection, phone-controller host, online client (interpolation)
-  src/screens/     Home, ModeSelect, Game, PadLobby (QR code), Pad (the phone's touchpad),
-                   OnlineLobby (create / join a room)
+  src/screens/     Home, ModeSelect, Game, Settings, PadLobby (QR code),
+                   Pad (the phone's touchpad), OnlineLobby (create / join a room)
+  src/settings.js  Player settings saved in the browser
 server/            Node + Express + Socket.io
   rooms.js         Phone-controller rooms (input relay only)
   online.js        Online rooms: runs the shared physics at 120 Hz, sends snapshots at 30 Hz
-tests/             Vitest tests for shared/
+tests/             Vitest tests for shared/ and server/
+docs/              README screenshots and gameplay GIF
 ```
 
 How a frame works: `input.js` turns mouse, keys and touches into paddle targets → `game.js` and `physics.js` step the state at a fixed 120 Hz → `render.js` draws it. React only shows menus and the score.

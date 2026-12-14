@@ -17,6 +17,21 @@ export const COLORS = {
 const GOAL_LEFT = (TABLE.width - GOAL_WIDTH) / 2;
 const GOAL_RIGHT = (TABLE.width + GOAL_WIDTH) / 2;
 
+/** A rounded rectangle path. Uses the built-in roundRect where the browser has it
+ * (Chrome 99+, Safari 16+, Firefox 112+) and draws the corners by hand elsewhere. */
+function roundedRect(ctx, x, y, w, h, r) {
+  if (ctx.roundRect) {
+    ctx.roundRect(x, y, w, h, r);
+    return;
+  }
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
 /** Works out how to fit the table into the canvas, centred, keeping its shape. */
 export function computeView(cssWidth, cssHeight) {
   const margin = 16;
@@ -48,7 +63,7 @@ function drawTable(ctx) {
   // Surface
   ctx.fillStyle = COLORS.table;
   ctx.beginPath();
-  ctx.roundRect(0, 0, W, H, 18);
+  roundedRect(ctx, 0, 0, W, H, 18);
   ctx.fill();
 
   // Markings
@@ -177,7 +192,7 @@ export function render(ctx, state, view, cssWidth, cssHeight, fx, flip = false) 
     ctx.globalAlpha = Math.min(0.35, fx.flash);
     ctx.fillStyle = fx.flashColor;
     ctx.beginPath();
-    ctx.roundRect(0, 0, TABLE.width, TABLE.height, 18);
+    roundedRect(ctx, 0, 0, TABLE.width, TABLE.height, 18);
     ctx.fill();
     ctx.restore();
   }

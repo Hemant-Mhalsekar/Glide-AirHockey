@@ -3,7 +3,7 @@ import { unlock } from '../game/audio.js';
 import { WIN_SCORE } from '@glide/shared/constants.js';
 import SoundToggle from '../components/SoundToggle.jsx';
 
-export default function Home({ onPlay }) {
+export default function Home({ onPlay, onSettings }) {
   const [showHelp, setShowHelp] = useState(false);
 
   return (
@@ -28,6 +28,9 @@ export default function Home({ onPlay }) {
         </button>
         <button type="button" className="button" onClick={() => setShowHelp((s) => !s)}>
           {showHelp ? 'Hide how to play' : 'How to play'}
+        </button>
+        <button type="button" className="button ghost" onClick={onSettings}>
+          Settings
         </button>
       </div>
 

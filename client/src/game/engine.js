@@ -4,10 +4,11 @@
 import { STEP, MAX_PUCK_SPEED, PLAYER, TABLE } from '@glide/shared/constants.js';
 import { createGame, updateGame, pauseGame, resumeGame, STATUS } from '@glide/shared/game.js';
 import { speedOf, movePaddle } from '@glide/shared/physics.js';
-import { createBot } from '@glide/shared/bot.js';
+import { createBot, mirrorState, unmirrorInput } from '@glide/shared/bot.js';
 import { createInput } from './input.js';
 import { render, computeView, COLORS } from './render.js';
 import * as audio from './audio.js';
+import { getSettings } from '../settings.js';
 
 const MAX_FRAME_TIME = 0.25; // seconds; avoids a huge catch-up after a background tab
 const TRAIL_LENGTH = 10;
@@ -32,7 +33,7 @@ export function padToTable(seat, input) {
  * onEvent gets { type: 'hit', player, strength } | { type: 'goal', scorer, score }
  *   | { type: 'over', winner, score }.
  * options:
- *   mode: 'local' | 'bot' | 'pad'
+ *   mode: 'local' | 'bot' | 'pad' | 'online' | 'demo' (computer vs computer, for screenshots)
  *   difficulty: 'easy' | 'medium' | 'hard' (the computer, in 'bot' mode or an empty phone seat)
  *   padHost: phone-controller connection, in 'pad' mode
  *   onlineClient: connection to an online match, in 'online' mode. The server runs the
@@ -70,7 +71,8 @@ export function createEngine(
   }
 
   // In phone mode, the computer plays Player 2 until a second phone joins.
-  const bot = mode === 'bot' || mode === 'pad' ? createBot(difficulty) : null;
+  const bot = mode === 'bot' || mode === 'pad' || mode === 'demo' ? createBot(difficulty) : null;
+  const bottomBot = mode === 'demo' ? createBot('medium') : null;
   const input = createInput(canvas, toLogical, { twoPlayer: mode === 'local' });
   // Online, a pointer controls this player's own paddle, wherever they sit.
   const myInput = () => input.read(state)[PLAYER.BOTTOM];
@@ -169,6 +171,7 @@ export function createEngine(
     }
     const topIsPhone = padHost?.seatTaken(PLAYER.TOP);
     if (bot && !topIsPhone) inputs[PLAYER.TOP] = bot.update(state, dt);
+    if (bottomBot) inputs[PLAYER.BOTTOM] = unmirrorInput(bottomBot.update(mirrorState(state), dt));
     const events = updateGame(state, inputs, dt);
     if (events.length) handleEvents(events);
     if (state.status === STATUS.PLAYING) {
@@ -212,7 +215,15 @@ export function createEngine(
 
   function draw() {
     if (!cssWidth) return;
-    render(ctx, state, view, cssWidth, cssHeight, fx, flip);
+    const { effects, trail } = getSettings();
+    // Settings can turn off screen shake / goal flash and the puck trail.
+    const shown = {
+      ...fx,
+      shake: effects ? fx.shake : 0,
+      flash: effects ? fx.flash : 0,
+      trail: trail ? fx.trail : [],
+    };
+    render(ctx, state, view, cssWidth, cssHeight, shown, flip);
   }
 
   function frame(now) {
@@ -265,6 +276,7 @@ export function createEngine(
       if (online) return; // online rematches go through the server
       state = createGame();
       bot?.reset();
+      bottomBot?.reset();
       accumulator = 0;
       fx.trail.length = 0;
       lastScore = '';

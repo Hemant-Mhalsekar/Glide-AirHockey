@@ -1,23 +1,18 @@
 import { describe, it, expect } from 'vitest';
 import { TABLE, STEP, PLAYER, PUCK_RADIUS, PADDLE_RADIUS } from '../shared/constants.js';
 import { createGame, updateGame, STATUS } from '../shared/game.js';
-import { createBot, predictCrossingX, DIFFICULTIES } from '../shared/bot.js';
+import {
+  createBot,
+  predictCrossingX,
+  DIFFICULTIES,
+  mirrorState,
+  unmirrorInput,
+} from '../shared/bot.js';
 
 /** Repeatable random numbers so tests don't flake. */
 function seeded(seed) {
   let s = seed >>> 0;
   return () => (s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32;
-}
-
-const flip = (o) => ({ ...o, y: TABLE.height - o.y, vy: -o.vy });
-
-/** The game as the bottom player sees it, so a second bot can play the bottom half. */
-function mirror(state) {
-  return {
-    ...state,
-    puck: flip(state.puck),
-    paddles: [flip(state.paddles[1]), flip(state.paddles[0])],
-  };
 }
 
 function playMatch(topLevel, bottomLevel, seed) {
@@ -26,8 +21,8 @@ function playMatch(topLevel, bottomLevel, seed) {
   const bottom = createBot(bottomLevel, rng);
   const state = createGame();
   for (let t = 0; t < 600 && state.status !== STATUS.OVER; t += STEP) {
-    const b = bottom.update(mirror(state), STEP);
-    updateGame(state, [{ ...b, y: TABLE.height - b.y }, top.update(state, STEP)], STEP);
+    const b = unmirrorInput(bottom.update(mirrorState(state), STEP));
+    updateGame(state, [b, top.update(state, STEP)], STEP);
   }
   return state;
 }

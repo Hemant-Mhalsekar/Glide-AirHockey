@@ -40,21 +40,32 @@ button {
   font: inherit;
   color: inherit;
   cursor: pointer;
+  touch-action: manipulation; /* no double-tap zoom on phones */
 }
 
 /* ---------- Menus ---------- */
 
 .menu {
   position: relative;
-  min-height: 100%;
+  height: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  /* Centred when it fits, scrollable when it doesn't (short or landscape screens):
+     two growing spacers do the centring without cutting off the top. */
+  justify-content: flex-start;
   gap: 18px;
-  padding: 32px 20px;
+  padding: max(24px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom));
   text-align: center;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.menu::before,
+.menu::after {
+  content: '';
+  flex: 1 0 0;
+  margin: -9px 0; /* cancel the gap these spacers add */
 }
 
 .logo {
@@ -327,6 +338,9 @@ kbd {
 }
 
 .table-canvas {
+  -webkit-touch-callout: none; /* no long-press menu on iPhone */
+  -webkit-user-select: none;
+  user-select: none;
   flex: 1;
   min-height: 0;
   width: 100%;
@@ -341,6 +355,7 @@ kbd {
   display: grid;
   place-items: center;
   background: rgba(7, 11, 24, 0.7);
+  -webkit-backdrop-filter: blur(4px); /* Safari before 18 */
   backdrop-filter: blur(4px);
 }
 
@@ -562,6 +577,7 @@ kbd {
 /* ---------- Phone controllers: the pad ---------- */
 
 .pad {
+  -webkit-touch-callout: none;
   height: 100%;
   display: flex;
   flex-direction: column;
@@ -691,4 +707,161 @@ kbd {
   margin: 0;
   color: #fbbf24;
   font-size: 14px;
+}
+
+/* ---------- Settings ---------- */
+
+.settings-group {
+  width: min(460px, 100%);
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: rgba(15, 23, 51, 0.85);
+  border: 1px solid rgba(148, 163, 255, 0.25);
+  text-align: left;
+}
+
+.settings-group h3 {
+  margin: 0 0 6px;
+  font-size: 13px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0;
+  border-top: 1px solid rgba(148, 163, 255, 0.12);
+}
+
+.settings-group h3 + .setting {
+  border-top: none;
+}
+
+.setting-label {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-weight: 600;
+}
+
+.setting-hint {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.switch {
+  appearance: none;
+  flex: none;
+  width: 48px;
+  height: 28px;
+  margin: 0;
+  border-radius: 14px;
+  background: rgba(148, 163, 255, 0.25);
+  position: relative;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.switch::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--text);
+  transition: transform 0.15s;
+}
+
+.switch:checked {
+  background: var(--bottom);
+  box-shadow: 0 0 12px rgba(34, 211, 238, 0.45);
+}
+
+.switch:checked::after {
+  transform: translateX(20px);
+}
+
+.switch:focus-visible,
+.segmented button:focus-visible,
+input[type='range']:focus-visible {
+  outline: 3px solid var(--bottom);
+  outline-offset: 3px;
+}
+
+input[type='range'] {
+  width: 160px;
+  accent-color: var(--bottom);
+}
+
+input[type='range']:disabled {
+  opacity: 0.4;
+}
+
+.segmented {
+  display: flex;
+  flex: none;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 255, 0.35);
+  overflow: hidden;
+}
+
+.segmented button {
+  padding: 8px 12px;
+  border: none;
+  background: transparent;
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.segmented button + button {
+  border-left: 1px solid rgba(148, 163, 255, 0.35);
+}
+
+.segmented button.active {
+  background: var(--bottom);
+  color: #04121a;
+}
+
+.controls-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  margin: 4px 0 8px;
+}
+
+.controls-table th,
+.controls-table td {
+  padding: 8px 6px;
+  text-align: left;
+  border-top: 1px solid rgba(148, 163, 255, 0.12);
+}
+
+.controls-table thead th {
+  border-top: none;
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 12px;
+}
+
+.controls-table tbody th {
+  font-weight: 600;
+}
+
+@media (max-width: 420px) {
+  .setting.wide {
+    flex-wrap: wrap;
+  }
+
+  .setting.wide .setting-label {
+    flex-basis: 100%;
+  }
 }

@@ -25,6 +25,9 @@ export default function Game({
   if (vsBot) {
     names = ['You', 'Computer'];
     tags = ['YOU', `CPU · ${DIFFICULTIES[difficulty].label}`];
+  } else if (mode === 'demo') {
+    names = ['Computer (Medium)', 'Computer (Hard)'];
+    tags = ['CPU · Medium', 'CPU · Hard'];
   } else if (online) {
     names = mySeat === 0 ? ['You', 'Your friend'] : ['Your friend', 'You'];
     tags = mySeat === 0 ? ['YOU', 'FRIEND'] : ['FRIEND', 'YOU'];
