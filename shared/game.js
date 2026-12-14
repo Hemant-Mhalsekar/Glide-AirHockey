@@ -10,8 +10,10 @@ import {
   STALL_SECONDS,
   STALL_SPEED,
   PLAYER,
+  PADDLE_MAX_SPEED,
 } from './constants.js';
 import { stepPhysics, speedOf } from './physics.js';
+import { initialPowerUps, applyEffects, updatePowerUps, resetItem } from './powerups.js';
 
 export const STATUS = {
   COUNTDOWN: 'countdown',
@@ -32,9 +34,16 @@ export function servePosition(player) {
   return { x: TABLE.width / 2, y };
 }
 
-export function createGame({ firstServer = PLAYER.BOTTOM } = {}) {
+/**
+ * firstServer: who serves first.
+ * powerUps: turn power-ups on (see powerups.js).
+ * seed: makes power-up placement repeatable; pass a random number for real games.
+ */
+export function createGame({ firstServer = PLAYER.BOTTOM, powerUps = false, seed = 1 } = {}) {
   const serve = servePosition(firstServer);
   return {
+    ...initialPowerUps(powerUps, seed),
+    lastHitter: null,
     puck: { x: serve.x, y: serve.y, vx: 0, vy: 0 },
     paddles: [startPaddle(PLAYER.BOTTOM), startPaddle(PLAYER.TOP)],
     score: [0, 0],
@@ -58,6 +67,8 @@ function resetForServe(state) {
   state.paddles[PLAYER.BOTTOM] = startPaddle(PLAYER.BOTTOM);
   state.paddles[PLAYER.TOP] = startPaddle(PLAYER.TOP);
   state.stallTime = 0;
+  state.lastHitter = null;
+  resetItem(state);
   state.status = STATUS.COUNTDOWN;
   state.timer = COUNTDOWN_SECONDS;
 }
@@ -95,7 +106,7 @@ export function updateGame(state, inputs, dt) {
       // Players can move their paddles while the countdown runs; the puck stays put.
       const puck = state.puck;
       const held = { x: puck.x, y: puck.y };
-      stepPhysics(state, inputs, dt);
+      stepPhysics(state, applyEffects(state, inputs, PADDLE_MAX_SPEED), dt);
       puck.x = held.x;
       puck.y = held.y;
       puck.vx = 0;
@@ -115,7 +126,9 @@ export function updateGame(state, inputs, dt) {
     }
 
     case STATUS.PLAYING: {
-      for (const e of stepPhysics(state, inputs, dt)) {
+      const stepEvents = stepPhysics(state, applyEffects(state, inputs, PADDLE_MAX_SPEED), dt);
+      updatePowerUps(state, dt, stepEvents);
+      for (const e of stepEvents) {
         if (typeof e === 'string') {
           events.push(e);
           continue;

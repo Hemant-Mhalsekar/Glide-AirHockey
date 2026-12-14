@@ -163,9 +163,10 @@ export function createOnlineClient(onChange) {
     onEvents(fn) {
       eventListener = fn;
     },
-    create() {
+    /** options: { powerUps } for the new room. */
+    create(options = {}) {
       return new Promise((resolve) => {
-        socket.emit(EVENTS.ONLINE_CREATE, (res) => resolve(afterJoin(res)));
+        socket.emit(EVENTS.ONLINE_CREATE, options, (res) => resolve(afterJoin(res)));
       });
     },
     join(code) {

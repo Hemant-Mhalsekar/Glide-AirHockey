@@ -1,9 +1,10 @@
 // The game loop: read input, step physics at a fixed 120 Hz, draw.
 // Game state lives here in a plain object, never in React state.
 
-import { STEP, MAX_PUCK_SPEED, PLAYER, TABLE } from '@glide/shared/constants.js';
+import { STEP, MAX_PUCK_SPEED, PADDLE_MAX_SPEED, PLAYER, TABLE } from '@glide/shared/constants.js';
 import { createGame, updateGame, pauseGame, resumeGame, STATUS } from '@glide/shared/game.js';
 import { speedOf, movePaddle } from '@glide/shared/physics.js';
+import { paddleRadius, speedFactor } from '@glide/shared/powerups.js';
 import { createBot, mirrorState, unmirrorInput } from '@glide/shared/bot.js';
 import { createInput } from './input.js';
 import { render, computeView } from './render.js';
@@ -46,7 +47,13 @@ export function createEngine(
   { mode = 'local', difficulty = 'medium', padHost = null, onlineClient = null } = {},
 ) {
   const ctx = canvas.getContext('2d');
-  let state = createGame();
+  // Power-ups follow the player's setting (online, the server decides).
+  const newGame = () =>
+    createGame({
+      powerUps: getSettings().powerUps,
+      seed: Math.floor(Math.random() * 2 ** 32),
+    });
+  let state = newGame();
   const online = mode === 'online' && onlineClient;
   const mySeat = online ? onlineClient.info.seat : null;
   const flip = mySeat === PLAYER.TOP; // online Player 2 sees the table turned round
@@ -127,6 +134,12 @@ export function createEngine(
         case 'stall':
           fx.trail.length = 0;
           break;
+        case 'powerup':
+          audio.playPowerUp();
+          break;
+        case 'powerup-spawn':
+          audio.playPowerUpAppear();
+          break;
         default:
           break;
       }
@@ -196,7 +209,12 @@ export function createEngine(
       const server = snap.serverPaddles[mySeat];
       ownPaddle = { x: server.x, y: server.y, vx: 0, vy: 0 };
     }
-    if (target && elapsed > 0) movePaddle(ownPaddle, mySeat, target, elapsed);
+    if (target && elapsed > 0) {
+      // Predict with the same power-up effects the server applies (Big paddle, Freeze).
+      ownPaddle.radius = paddleRadius(snap, mySeat);
+      const maxSpeed = PADDLE_MAX_SPEED * speedFactor(snap, mySeat);
+      movePaddle(ownPaddle, mySeat, { ...target, maxSpeed }, elapsed);
+    }
 
     if (target && (!sentTarget || target.x !== sentTarget.x || target.y !== sentTarget.y)) {
       onlineClient.sendInput({ x: target.x, y: target.y });
@@ -243,6 +261,7 @@ export function createEngine(
       }
     }
 
+    fx.time = (fx.time ?? 0) + elapsed;
     fx.shake = Math.max(0, fx.shake - elapsed * 40);
     fx.flash = Math.max(0, fx.flash - elapsed * 1.5);
     if (state.status !== STATUS.PLAYING && fx.trail.length) fx.trail.shift();
@@ -275,7 +294,7 @@ export function createEngine(
     },
     restart() {
       if (online) return; // online rematches go through the server
-      state = createGame();
+      state = newGame();
       bot?.reset();
       bottomBot?.reset();
       accumulator = 0;

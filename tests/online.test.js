@@ -118,6 +118,33 @@ describe('online rooms', () => {
     expect(last('a', EVENTS.ONLINE_LOBBY).players[1].joined).toBe(false);
   });
 
+  it("uses the room creator's power-up choice and sends pickups in snapshots", () => {
+    const { online, run, last } = setup();
+    const { code } = online.create('a', { powerUps: true });
+    online.join(code, 'b');
+    expect(last('b', EVENTS.ONLINE_LOBBY).powerUps).toBe(true);
+    online.ready('a');
+    online.ready('b');
+    // Keep the puck moving so the stall rule doesn't reset the table.
+    const room = online.get(code);
+    run(COUNTDOWN_SECONDS + 0.1);
+    room.game.puck.vx = 400;
+    let item = null;
+    for (let t = 0; t < 12 && !item; t += 0.5) {
+      room.game.puck.vx = room.game.puck.vx >= 0 ? 400 : -400;
+      run(0.5);
+      item = last('a', EVENTS.ONLINE_STATE).item;
+    }
+    expect(last('a', EVENTS.ONLINE_STATE).powerUps).toBe(true);
+    expect(item).toMatchObject({ type: expect.any(String) });
+  });
+
+  it('has power-ups off unless asked for', () => {
+    const { online, last } = setup();
+    online.create('a');
+    expect(last('a', EVENTS.ONLINE_LOBBY).powerUps).toBe(false);
+  });
+
   it('deletes rooms nobody is in', () => {
     const { online, run } = setup();
     online.create('a');

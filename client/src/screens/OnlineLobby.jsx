@@ -1,6 +1,7 @@
 // Online lobby: create a room or join one, share the link, press Ready.
 
 import { useEffect, useRef, useState } from 'react';
+import { getSettings } from '../settings.js';
 
 const ERRORS = {
   'not-found': 'No room with that code. Check it and try again.',
@@ -83,7 +84,7 @@ export default function OnlineLobby({ client, joinCode, onPlaying, onBack }) {
             disabled={connecting || busy}
             onClick={() => {
               setBusy(true);
-              client.create().finally(() => setBusy(false));
+              client.create({ powerUps: getSettings().powerUps }).finally(() => setBusy(false));
             }}
           >
             {connecting ? 'Connecting…' : 'Create a room'}
@@ -150,6 +151,10 @@ export default function OnlineLobby({ client, joinCode, onPlaying, onBack }) {
         </p>
         <p className="tagline small">
           Send your friend this link: <strong className="link-text">{link}</strong>
+        </p>
+        <p className="tagline small">
+          Power-ups: <strong>{info.lobby?.powerUps ? 'on' : 'off'}</strong>
+          {info.seat === 0 ? ' (change in Settings before creating a room)' : ' (the host chose)'}
         </p>
         <button type="button" className="button" onClick={share}>
           {copied ? 'Link copied' : navigator.share ? 'Share link' : 'Copy link'}

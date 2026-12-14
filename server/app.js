@@ -134,8 +134,10 @@ export function createGameServer({ clientOrigin = '*', simulatedLagMs = 0 } = {}
     });
 
     // ----- Online 1v1 -----
-    socket.on(EVENTS.ONLINE_CREATE, (reply) => {
-      const result = online.create(socket.id);
+    socket.on(EVENTS.ONLINE_CREATE, (options, reply) => {
+      // Older clients send only the reply callback.
+      if (typeof options === 'function') [reply, options] = [options, {}];
+      const result = online.create(socket.id, { powerUps: options?.powerUps === true });
       if (typeof reply === 'function') reply(result);
     });
 

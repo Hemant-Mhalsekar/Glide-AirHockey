@@ -29,6 +29,7 @@ export const DEFAULTS = {
   difficulty: 'medium', // the computer's level, pre-selected in Vs computer
   vibration: true, // phone controller buzz on hits and goals
   theme: 'neon', // table look: neon | ice | retro | classic
+  powerUps: true, // Big paddle / Freeze / Turbo pickups (online: the room creator's choice)
 };
 
 function load() {

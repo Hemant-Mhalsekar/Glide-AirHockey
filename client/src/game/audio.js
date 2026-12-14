@@ -69,3 +69,13 @@ export function playWin() {
 export function playTick() {
   tone({ freq: 880, duration: 0.05, type: 'sine', volume: 0.06 });
 }
+
+export function playPowerUp() {
+  [660, 880, 1320].forEach((f, i) =>
+    tone({ freq: f, duration: 0.09, type: 'triangle', volume: 0.12, delay: i * 0.06 }),
+  );
+}
+
+export function playPowerUpAppear() {
+  tone({ freq: 520, endFreq: 780, duration: 0.18, type: 'sine', volume: 0.06 });
+}
