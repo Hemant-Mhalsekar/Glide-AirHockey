@@ -1,0 +1,16 @@
+{
+  "name": "@glide/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "index.js",
+  "scripts": {
+    "dev": "node --watch index.js",
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "@glide/shared": "*",
+    "express": "^5.3.0",
+    "socket.io": "^4.8.4"
+  }
+}
