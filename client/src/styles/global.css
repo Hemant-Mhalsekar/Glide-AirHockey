@@ -160,6 +160,7 @@ button {
 
 .button:focus-visible,
 .mode-card:focus-visible,
+.difficulty:focus-visible,
 .icon-button:focus-visible {
   outline: 3px solid var(--bottom);
   outline-offset: 3px;
@@ -378,4 +379,42 @@ kbd {
   font-size: 22px;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Difficulty picker ---------- */
+
+.difficulty-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(340px, 100%);
+}
+
+.difficulty {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  border: 1px solid rgba(148, 163, 255, 0.3);
+  background: rgba(15, 23, 51, 0.85);
+  text-align: left;
+  transition:
+    border-color 0.12s,
+    box-shadow 0.12s;
+}
+
+.difficulty.selected.easy {
+  border-color: #4ade80;
+  box-shadow: 0 0 16px rgba(74, 222, 128, 0.35);
+}
+
+.difficulty.selected.medium {
+  border-color: #facc15;
+  box-shadow: 0 0 16px rgba(250, 204, 21, 0.35);
+}
+
+.difficulty.selected.hard {
+  border-color: #fb7185;
+  box-shadow: 0 0 16px rgba(251, 113, 133, 0.4);
 }

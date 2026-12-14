@@ -6,14 +6,14 @@ import Game from './screens/Game.jsx';
 // A tiny screen router: React only handles menus; the match is a canvas.
 export default function App() {
   const [screen, setScreen] = useState('home');
-  const [mode, setMode] = useState(null);
+  const [setup, setSetup] = useState({ mode: 'local' });
 
   if (screen === 'mode') {
     return (
       <ModeSelect
         onBack={() => setScreen('home')}
-        onPick={(m) => {
-          setMode(m);
+        onPick={(choice) => {
+          setSetup(choice);
           setScreen('game');
         }}
       />
@@ -21,7 +21,9 @@ export default function App() {
   }
 
   if (screen === 'game') {
-    return <Game mode={mode} onMenu={() => setScreen('home')} />;
+    return (
+      <Game mode={setup.mode} difficulty={setup.difficulty} onMenu={() => setScreen('home')} />
+    );
   }
 
   return <Home onPlay={() => setScreen('mode')} />;

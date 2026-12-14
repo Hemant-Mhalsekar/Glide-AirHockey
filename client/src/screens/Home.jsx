@@ -41,7 +41,8 @@ export default function Home({ onPlay }) {
               <span className="dot bottom" /> <strong>Player 1</strong> (bottom): mouse
             </li>
             <li>
-              <span className="dot top" /> <strong>Player 2</strong> (top): arrow keys
+              <span className="dot top" /> <strong>Player 2</strong> (top): arrow keys, or the
+              computer in Vs computer mode
             </li>
             <li>On a phone or tablet: drag a finger in your own half</li>
             <li>

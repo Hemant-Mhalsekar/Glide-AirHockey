@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { createEngine } from '../game/engine.js';
 import { STATUS } from '@glide/shared/game.js';
+import { DIFFICULTIES } from '@glide/shared/bot.js';
 import SoundToggle from '../components/SoundToggle.jsx';
 
-const NAMES = ['Player 1', 'Player 2'];
-
-export default function Game({ onMenu }) {
+export default function Game({ mode = 'local', difficulty = 'medium', onMenu }) {
+  const vsBot = mode === 'bot';
+  const names = vsBot ? ['You', 'Computer'] : ['Player 1', 'Player 2'];
+  const tags = vsBot ? ['YOU', `CPU · ${DIFFICULTIES[difficulty].label}`] : ['P1', 'P2'];
   const canvasRef = useRef(null);
   const engineRef = useRef(null);
   const [score, setScore] = useState([0, 0]);
@@ -13,11 +15,15 @@ export default function Game({ onMenu }) {
   const [winner, setWinner] = useState(null);
 
   useEffect(() => {
-    const engine = createEngine(canvasRef.current, {
-      onScore: setScore,
-      onStatus: setStatus,
-      onOver: (w) => setWinner(w),
-    });
+    const engine = createEngine(
+      canvasRef.current,
+      {
+        onScore: setScore,
+        onStatus: setStatus,
+        onOver: (w) => setWinner(w),
+      },
+      { mode, difficulty },
+    );
     engineRef.current = engine;
     engine.start();
 
@@ -34,7 +40,7 @@ export default function Game({ onMenu }) {
       document.removeEventListener('visibilitychange', onHidden);
       engine.destroy();
     };
-  }, []);
+  }, [mode, difficulty]);
 
   const rematch = () => {
     setWinner(null);
@@ -44,8 +50,8 @@ export default function Game({ onMenu }) {
   return (
     <div className="game">
       <header className="hud">
-        <div className="hud-score bottom" aria-label={`${NAMES[0]} score`}>
-          <span className="hud-name">P1</span>
+        <div className="hud-score bottom" aria-label={`${names[0]} score`}>
+          <span className="hud-name">{tags[0]}</span>
           {score[0]}
         </div>
         <div className="hud-actions">
@@ -59,9 +65,9 @@ export default function Game({ onMenu }) {
           </button>
           <SoundToggle />
         </div>
-        <div className="hud-score top" aria-label={`${NAMES[1]} score`}>
+        <div className="hud-score top" aria-label={`${names[1]} score`}>
           {score[1]}
-          <span className="hud-name">P2</span>
+          <span className="hud-name">{tags[1]}</span>
         </div>
       </header>
 
@@ -91,7 +97,9 @@ export default function Game({ onMenu }) {
       {status === STATUS.OVER && winner !== null && (
         <div className="overlay">
           <div className="panel">
-            <p className={`winner ${winner === 0 ? 'bottom' : 'top'}`}>{NAMES[winner]} wins!</p>
+            <p className={`winner ${winner === 0 ? 'bottom' : 'top'}`}>
+              {vsBot ? (winner === 0 ? 'You win!' : 'Computer wins') : `${names[winner]} wins!`}
+            </p>
             <p className="final-score">
               {score[0]} – {score[1]}
             </p>

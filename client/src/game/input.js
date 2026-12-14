@@ -1,6 +1,8 @@
 // Turns mouse, touch and keyboard into paddle targets for the physics.
 // Player 1 (bottom): mouse, or a finger in the bottom half.
 // Player 2 (top): arrow keys, or a finger in the top half.
+// With { twoPlayer: false } (vs computer), every finger controls Player 1
+// and the arrow keys are ignored; the bot drives the top paddle.
 
 import { TABLE, PLAYER, KEYBOARD_PADDLE_SPEED } from '@glide/shared/constants.js';
 
@@ -11,7 +13,7 @@ const ARROWS = {
   ArrowRight: [1, 0],
 };
 
-export function createInput(canvas, toLogical) {
+export function createInput(canvas, toLogical, { twoPlayer = true } = {}) {
   const targets = [null, null]; // latest pointer target per player
   const touches = new Map(); // pointerId -> player
   const keys = new Set();
@@ -19,7 +21,7 @@ export function createInput(canvas, toLogical) {
   function onPointerDown(e) {
     if (e.pointerType === 'mouse') return;
     const p = toLogical(e.clientX, e.clientY);
-    const player = p.y > TABLE.height / 2 ? PLAYER.BOTTOM : PLAYER.TOP;
+    const player = !twoPlayer || p.y > TABLE.height / 2 ? PLAYER.BOTTOM : PLAYER.TOP;
     touches.set(e.pointerId, player);
     targets[player] = p;
     canvas.setPointerCapture?.(e.pointerId);
@@ -42,7 +44,7 @@ export function createInput(canvas, toLogical) {
   }
 
   function onKeyDown(e) {
-    if (e.key in ARROWS) {
+    if (twoPlayer && e.key in ARROWS) {
       keys.add(e.key);
       e.preventDefault();
     }
@@ -89,12 +91,6 @@ export function createInput(canvas, toLogical) {
     return inputs;
   }
 
-  /** Forget old targets, e.g. after a goal, so paddles don't rush back. */
-  function reset() {
-    targets[PLAYER.BOTTOM] = null;
-    targets[PLAYER.TOP] = null;
-  }
-
   function destroy() {
     canvas.removeEventListener('pointerdown', onPointerDown);
     canvas.removeEventListener('pointermove', onPointerMove);
@@ -105,5 +101,5 @@ export function createInput(canvas, toLogical) {
     window.removeEventListener('blur', onBlur);
   }
 
-  return { read, reset, destroy };
+  return { read, destroy };
 }

@@ -4,6 +4,7 @@
 import { STEP, MAX_PUCK_SPEED, PLAYER } from '@glide/shared/constants.js';
 import { createGame, updateGame, pauseGame, resumeGame, STATUS } from '@glide/shared/game.js';
 import { speedOf } from '@glide/shared/physics.js';
+import { createBot } from '@glide/shared/bot.js';
 import { createInput } from './input.js';
 import { render, computeView, COLORS } from './render.js';
 import * as audio from './audio.js';
@@ -14,8 +15,13 @@ const TRAIL_LENGTH = 10;
 /**
  * callbacks: { onScore(score), onStatus(status), onOver(winner, score) }
  * React uses these to show the scoreboard and menus; they fire only on change.
+ * options: { mode: 'local' | 'bot', difficulty: 'easy' | 'medium' | 'hard' }
  */
-export function createEngine(canvas, callbacks = {}) {
+export function createEngine(
+  canvas,
+  callbacks = {},
+  { mode = 'local', difficulty = 'medium' } = {},
+) {
   const ctx = canvas.getContext('2d');
   let state = createGame();
   let view = { scale: 1, offsetX: 0, offsetY: 0 };
@@ -37,7 +43,8 @@ export function createEngine(canvas, callbacks = {}) {
     };
   }
 
-  const input = createInput(canvas, toLogical);
+  const bot = mode === 'bot' ? createBot(difficulty) : null;
+  const input = createInput(canvas, toLogical, { twoPlayer: !bot });
 
   function resize() {
     const rect = canvas.getBoundingClientRect();
@@ -93,7 +100,9 @@ export function createEngine(canvas, callbacks = {}) {
   }
 
   function step(dt) {
-    const events = updateGame(state, input.read(state), dt);
+    const inputs = input.read(state);
+    if (bot) inputs[PLAYER.TOP] = bot.update(state, dt);
+    const events = updateGame(state, inputs, dt);
     if (events.length) handleEvents(events);
     if (state.status === STATUS.PLAYING) {
       fx.trail.push({ x: state.puck.x, y: state.puck.y });
@@ -151,6 +160,7 @@ export function createEngine(canvas, callbacks = {}) {
     },
     restart() {
       state = createGame();
+      bot?.reset();
       accumulator = 0;
       fx.trail.length = 0;
       lastScore = '';
