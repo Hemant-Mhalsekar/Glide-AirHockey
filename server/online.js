@@ -56,6 +56,7 @@ export function createOnlineManager({ send, random = Math.random }) {
     return {
       code: room.code,
       phase: room.phase,
+      powerUps: room.powerUps,
       players: room.players.map((p) =>
         p
           ? { joined: true, connected: p.connected, ready: p.ready, rematch: p.rematch }
@@ -81,6 +82,10 @@ export function createOnlineManager({ send, random = Math.random }) {
       lastScorer: g.lastScorer,
       puck: { x: g.puck.x, y: g.puck.y, vx: g.puck.vx, vy: g.puck.vy },
       paddles: g.paddles.map((p) => ({ x: p.x, y: p.y })),
+      powerUps: g.powerUps,
+      item: g.item && { ...g.item },
+      effects: g.effects.map((e) => ({ ...e })),
+      announce: g.announce && { ...g.announce },
       dropped: room.players.map((p) => Boolean(p && !p.connected)),
       graceLeft: Math.max(
         0,
@@ -97,7 +102,11 @@ export function createOnlineManager({ send, random = Math.random }) {
   // ----- Room life cycle -----
 
   function startMatch(room) {
-    room.game = createGame({ firstServer: random() < 0.5 ? PLAYER.BOTTOM : PLAYER.TOP });
+    room.game = createGame({
+      firstServer: random() < 0.5 ? PLAYER.BOTTOM : PLAYER.TOP,
+      powerUps: room.powerUps,
+      seed: Math.floor(random() * 2 ** 32),
+    });
     room.phase = 'playing';
     room.accumulator = 0;
     room.sinceBroadcast = BROADCAST_EVERY; // send the first snapshot right away
@@ -108,10 +117,12 @@ export function createOnlineManager({ send, random = Math.random }) {
     sendLobby(room);
   }
 
-  function create(socketId) {
+  /** options: { powerUps } chosen by the player who creates the room. */
+  function create(socketId, options = {}) {
     leave(socketId); // one room per connection
     const room = {
       code: newCode(),
+      powerUps: Boolean(options.powerUps),
       players: [newPlayer(socketId), null],
       phase: 'lobby', // 'lobby' | 'playing'
       game: null,

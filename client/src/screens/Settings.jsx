@@ -140,6 +140,13 @@ export default function Settings({ onBack }) {
           </div>
         </div>
         <Toggle
+          id="powerups"
+          label="Power-ups"
+          hint="Big paddle, Freeze and Turbo pickups. Online, the room creator's choice counts."
+          checked={s.powerUps}
+          onChange={(powerUps) => updateSettings({ powerUps })}
+        />
+        <Toggle
           id="vibration"
           label="Vibrate phone controllers"
           hint="On hits and goals (not on iPhone)"

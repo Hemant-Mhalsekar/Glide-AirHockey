@@ -2,6 +2,7 @@
 
 import { TABLE, GOAL_WIDTH, PUCK_RADIUS, PADDLE_RADIUS } from '@glide/shared/constants.js';
 import { STATUS } from '@glide/shared/game.js';
+import { POWER_UPS, ITEM_RADIUS, paddleRadius, hasEffect } from '@glide/shared/powerups.js';
 
 import { THEMES } from './themes.js';
 
@@ -192,16 +193,84 @@ function drawTable(ctx, theme) {
   ctx.restore();
 }
 
-function drawPaddle(ctx, paddle, color, theme) {
-  glowCircle(ctx, paddle.x, paddle.y, PADDLE_RADIUS, color, 24 * theme.glow);
+export const POWER_UP_COLORS = {
+  big: '#facc15',
+  freeze: '#7dd3fc',
+  turbo: '#fb923c',
+};
+
+function drawPaddle(ctx, paddle, color, theme, r = PADDLE_RADIUS) {
+  glowCircle(ctx, paddle.x, paddle.y, r, color, 24 * theme.glow);
   ctx.fillStyle = theme.table;
   ctx.beginPath();
-  ctx.arc(paddle.x, paddle.y, PADDLE_RADIUS * 0.62, 0, Math.PI * 2);
+  ctx.arc(paddle.x, paddle.y, r * 0.62, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = color;
   ctx.beginPath();
-  ctx.arc(paddle.x, paddle.y, PADDLE_RADIUS * 0.34, 0, Math.PI * 2);
+  ctx.arc(paddle.x, paddle.y, r * 0.34, 0, Math.PI * 2);
   ctx.fill();
+}
+
+/** A ring around a paddle that has an effect on it (frozen, turbo). */
+function effectRing(ctx, paddle, r, color, dashed, time) {
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 12;
+  ctx.lineWidth = 3;
+  if (dashed) ctx.setLineDash([6, 5]);
+  ctx.lineDashOffset = -time * 30;
+  ctx.beginPath();
+  ctx.arc(paddle.x, paddle.y, r + 7, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** The pickup's symbol: a target for Big, a snowflake for Freeze, a bolt for Turbo. */
+function drawIcon(ctx, type, x, y, size) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.strokeStyle = '#0b1020';
+  ctx.fillStyle = '#0b1020';
+  ctx.lineWidth = 2.2;
+  ctx.lineCap = 'round';
+  if (type === 'big') {
+    ctx.beginPath();
+    ctx.arc(0, 0, size * 0.55, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 0, size * 0.22, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (type === 'freeze') {
+    for (let i = 0; i < 3; i++) {
+      ctx.rotate(Math.PI / 3);
+      ctx.beginPath();
+      ctx.moveTo(-size * 0.6, 0);
+      ctx.lineTo(size * 0.6, 0);
+      ctx.stroke();
+    }
+  } else {
+    const k = size * 0.65;
+    ctx.beginPath();
+    ctx.moveTo(0.15 * k, -k);
+    ctx.lineTo(-0.5 * k, 0.12 * k);
+    ctx.lineTo(-0.02 * k, 0.12 * k);
+    ctx.lineTo(-0.15 * k, k);
+    ctx.lineTo(0.5 * k, -0.15 * k);
+    ctx.lineTo(0.02 * k, -0.15 * k);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawItem(ctx, item, theme, time) {
+  const color = POWER_UP_COLORS[item.type];
+  // Gentle pulse; blinks in its last 2 seconds before it vanishes.
+  const pulse = 1 + Math.sin(time * 5) * 0.06;
+  if (item.timeLeft < 2 && Math.floor(time * 6) % 2 === 0) return;
+  glowCircle(ctx, item.x, item.y, ITEM_RADIUS * pulse, color, 22 * Math.max(theme.glow, 0.5));
+  drawIcon(ctx, item.type, item.x, item.y, ITEM_RADIUS * 0.8);
 }
 
 function drawTrail(ctx, trail, theme) {
@@ -262,8 +331,18 @@ export function render(
   if (state.status !== STATUS.GOAL) {
     glowCircle(ctx, state.puck.x, state.puck.y, PUCK_RADIUS, theme.puck, 18 * theme.glow);
   }
-  drawPaddle(ctx, state.paddles[0], bottomColor, theme);
-  drawPaddle(ctx, state.paddles[1], topColor, theme);
+  const time = fx.time ?? 0;
+  if (state.item) drawItem(ctx, state.item, theme, time);
+  [bottomColor, topColor].forEach((color, i) => {
+    const paddle = state.paddles[i];
+    const r = paddleRadius(state, i);
+    drawPaddle(ctx, paddle, color, theme, r);
+    if (hasEffect(state, 'freeze', 1 - i)) {
+      effectRing(ctx, paddle, r, POWER_UP_COLORS.freeze, true, time);
+    }
+    if (hasEffect(state, 'turbo', i))
+      effectRing(ctx, paddle, r, POWER_UP_COLORS.turbo, false, time);
+  });
 
   if (fx.flash > 0) {
     ctx.save();
@@ -282,6 +361,12 @@ export function render(
   } else if (state.status === STATUS.GOAL) {
     const color = state.lastScorer === 0 ? bottomColor : topColor;
     centreText(ctx, 'GOAL!', 72, color, Math.max(theme.glow, 0.4));
+  } else if (state.announce) {
+    // "Big paddle!" in the colour of whoever picked it up.
+    const { type, player } = state.announce;
+    const color = player === 0 ? bottomColor : topColor;
+    const label = `${POWER_UPS[type].label}!`;
+    centreText(ctx, label, 34, color, Math.max(theme.glow, 0.5), TABLE.height / 2 + 90);
   }
 
   ctx.restore();

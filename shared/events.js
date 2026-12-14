@@ -13,9 +13,9 @@ export const EVENTS = {
   ROOM_CLOSED: 'room:closed', // server -> pads: the host left
 
   // Online 1v1 (the server runs the physics; both browsers only send paddle targets)
-  ONLINE_CREATE: 'online:create', // -> server; reply { ok, code, seat: 0, token }
+  ONLINE_CREATE: 'online:create', // { powerUps } -> server; reply { ok, code, seat: 0, token }
   ONLINE_JOIN: 'online:join', // { code, token? } -> server; reply { ok, code, seat, token } or { ok: false, reason }
-  ONLINE_LOBBY: 'online:lobby', // server -> both: { players: [{ joined, connected, ready }], phase }
+  ONLINE_LOBBY: 'online:lobby', // server -> both: { players: [{ joined, connected, ready }], phase, powerUps }
   ONLINE_READY: 'online:ready', // -> server: this player is ready to start
   ONLINE_INPUT: 'online:input', // -> server: { x, y } paddle target in table units, or null
   ONLINE_STATE: 'online:state', // server -> both, 30 times a second: a snapshot of the match

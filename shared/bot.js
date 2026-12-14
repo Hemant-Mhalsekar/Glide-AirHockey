@@ -3,7 +3,7 @@
 // Pure logic: no DOM, so it is easy to test and could run on the server.
 
 import { TABLE, GOAL_WIDTH, PUCK_RADIUS, PADDLE_RADIUS, PLAYER } from './constants.js';
-import { clamp } from './physics.js';
+import { clamp, radiusOf } from './physics.js';
 
 export const DIFFICULTIES = {
   easy: {
@@ -43,7 +43,6 @@ export const DIFFICULTY_IDS = Object.keys(DIFFICULTIES);
 const ME = PLAYER.TOP; // the bot always plays the top half
 const HALF = TABLE.height / 2;
 const DEFEND_Y = PADDLE_RADIUS * 2.2; // how far in front of its goal it guards
-const CONTACT = PUCK_RADIUS + PADDLE_RADIUS;
 
 /**
  * Where a puck moving from (x, y) with velocity (vx, vy) will cross the line y = lineY,
@@ -134,6 +133,8 @@ export function createBot(level = 'medium', rng = Math.random) {
 
   /** Get behind the puck, line up with the other goal, then hit through it. */
   function attack(puck, paddle) {
+    // Centre-to-centre distance at contact (bigger with the Big paddle power-up).
+    const contact = PUCK_RADIUS + radiusOf(paddle);
     const aim = { x: TABLE.width / 2 + aimOffset, y: TABLE.height + PUCK_RADIUS };
     let dx = aim.x - puck.x;
     let dy = aim.y - puck.y;
@@ -151,7 +152,7 @@ export function createBot(level = 'medium', rng = Math.random) {
 
     // The longer it takes to line up, the rougher a line it accepts, so it never dithers.
     const tolerance = 4 + Math.hypot(puck.vx, puck.vy) * 0.02 + attackTime * 12;
-    if (lined > 0 && offLine < tolerance && dist < CONTACT + 60) {
+    if (lined > 0 && offLine < tolerance && dist < contact + 60) {
       // Lined up and close: strike through the puck.
       return { x: puck.x + dx * 90, y: puck.y + dy * 90, strike: true };
     }
@@ -162,12 +163,12 @@ export function createBot(level = 'medium', rng = Math.random) {
       return { x: puck.x, y: puck.y + 30, strike: true };
     }
 
-    const approach = { x: puck.x - dx * (CONTACT + 10), y: puck.y - dy * (CONTACT + 10) };
+    const approach = { x: puck.x - dx * (contact + 10), y: puck.y - dy * (contact + 10) };
     if (lined < 0.2) {
       // We are beside or in front of the puck: go around it, never through it,
       // and never push it toward our own goal.
       const side = paddle.x < puck.x ? -1 : 1;
-      return { x: puck.x + side * (CONTACT + 14), y: Math.min(approach.y, puck.y - 10) };
+      return { x: puck.x + side * (contact + 14), y: Math.min(approach.y, puck.y - 10) };
     }
     return approach;
   }

@@ -35,7 +35,17 @@ Neon air hockey in your browser. Built with React, HTML Canvas and plain JavaScr
 
 First to 7 goals wins. A slow puck stuck in one half for 5 seconds goes to the other player.
 
-**Settings** (on the home screen): four table themes (Neon, Ice, Retro, Classic), sound on/off and volume, screen shake and goal flash (off by default if your device asks for reduced motion), puck trail, the computer's default difficulty, and phone-controller vibration. They're saved in your browser.
+**Power-ups** (on by default, switch off in Settings): every 6–10 seconds a pickup appears mid-table. Whoever hit the puck last collects it when the puck rolls over it.
+
+| Pickup        | Effect                                            |
+| ------------- | ------------------------------------------------- |
+| 🟡 Big paddle | Your paddle is 45% bigger for 8 s                 |
+| 🔵 Freeze     | Your opponent's paddle moves at 40% speed for 5 s |
+| 🟠 Turbo      | Your hits send the puck 30% faster for 8 s        |
+
+Online, the player who creates the room decides whether power-ups are on.
+
+**Settings** (on the home screen): four table themes (Neon, Ice, Retro, Classic), sound on/off and volume, screen shake and goal flash (off by default if your device asks for reduced motion), puck trail, the computer's default difficulty, power-ups, and phone-controller vibration. They're saved in your browser.
 
 **Browsers:** current Chrome, Edge, Firefox and Safari (desktop, iPhone and Android). Safari 16 or newer is needed. Phone vibration doesn't work on iPhone (Safari doesn't support it).
 
@@ -73,16 +83,16 @@ SIMULATED_LAG_MS=150 npm run dev
 
 If phones can't connect, check that your laptop's firewall allows Node.js on ports 5173 and 3001.
 
-| Command              | What it does                                  |
-| -------------------- | --------------------------------------------- |
-| `npm run dev`        | Start the website and the game server         |
-| `npm run dev:client` | Start only the website                        |
-| `npm run dev:server` | Start only the game server                    |
-| `npm test`           | Run the physics, bot, server and online tests |
-| `npm run build`      | Build the site into `client/dist`             |
-| `npm start`          | Run the game server (production)              |
-| `npm run lint`       | Check code with ESLint                        |
-| `npm run format`     | Format code with Prettier                     |
+| Command              | What it does                                            |
+| -------------------- | ------------------------------------------------------- |
+| `npm run dev`        | Start the website and the game server                   |
+| `npm run dev:client` | Start only the website                                  |
+| `npm run dev:server` | Start only the game server                              |
+| `npm test`           | Run the physics, bot, power-up, server and online tests |
+| `npm run build`      | Build the site into `client/dist`                       |
+| `npm start`          | Run the game server (production)                        |
+| `npm run lint`       | Check code with ESLint                                  |
+| `npm run format`     | Format code with Prettier                               |
 
 ### Demo mode
 
@@ -96,9 +106,10 @@ shared/            Pure game logic: no DOM, canvas or sockets (the server will r
   physics.js       Paddle movement, collisions, walls, goals
   game.js          Match rules: countdown, serve, scoring, stalling, pause, win
   bot.js           Computer player and the Easy / Medium / Hard settings
+  powerups.js      Power-up rules: spawning, collecting, Big paddle / Freeze / Turbo
   events.js        Socket event names and online timing, used by the browser and the server
 client/            React + Vite web app
-  src/game/        engine.js (loop), render.js (canvas), input.js, audio.js
+  src/game/        engine.js (loop), render.js (canvas), themes.js, input.js, audio.js
   src/net/         Socket connection, phone-controller host, online client (interpolation)
   src/screens/     Home, ModeSelect, Game, Settings, PadLobby (QR code),
                    Pad (the phone's touchpad), OnlineLobby (create / join a room)

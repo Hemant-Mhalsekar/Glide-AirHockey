@@ -17,23 +17,28 @@ import {
 const GOAL_LEFT = (TABLE.width - GOAL_WIDTH) / 2;
 const GOAL_RIGHT = (TABLE.width + GOAL_WIDTH) / 2;
 
+/** A paddle's radius: normally PADDLE_RADIUS, bigger with the Big paddle power-up. */
+export function radiusOf(paddle) {
+  return paddle?.radius ?? PADDLE_RADIUS;
+}
+
 /** Limits for where a player's paddle may go: their own half only. */
-export function paddleBounds(player) {
+export function paddleBounds(player, r = PADDLE_RADIUS) {
   const half = TABLE.height / 2;
-  const minX = PADDLE_RADIUS;
-  const maxX = TABLE.width - PADDLE_RADIUS;
+  const minX = r;
+  const maxX = TABLE.width - r;
   if (player === PLAYER.BOTTOM) {
-    return { minX, maxX, minY: half + PADDLE_RADIUS, maxY: TABLE.height - PADDLE_RADIUS };
+    return { minX, maxX, minY: half + r, maxY: TABLE.height - r };
   }
-  return { minX, maxX, minY: PADDLE_RADIUS, maxY: half - PADDLE_RADIUS };
+  return { minX, maxX, minY: r, maxY: half - r };
 }
 
 export function clamp(v, lo, hi) {
   return Math.max(lo, Math.min(hi, v));
 }
 
-export function clampToHalf(player, x, y) {
-  const b = paddleBounds(player);
+export function clampToHalf(player, x, y, r = PADDLE_RADIUS) {
+  const b = paddleBounds(player, r);
   return { x: clamp(x, b.minX, b.maxX), y: clamp(y, b.minY, b.maxY) };
 }
 
@@ -56,8 +61,9 @@ export function capSpeed(body, max = MAX_PUCK_SPEED) {
 export function movePaddle(paddle, player, input, dt) {
   const prevX = paddle.x;
   const prevY = paddle.y;
+  const r = radiusOf(paddle);
   if (input) {
-    const target = clampToHalf(player, input.x, input.y);
+    const target = clampToHalf(player, input.x, input.y, r);
     const maxStep = (input.maxSpeed ?? PADDLE_MAX_SPEED) * dt;
     const dx = target.x - paddle.x;
     const dy = target.y - paddle.y;
@@ -70,7 +76,7 @@ export function movePaddle(paddle, player, input, dt) {
       paddle.y += (dy / dist) * maxStep;
     }
   }
-  const p = clampToHalf(player, paddle.x, paddle.y);
+  const p = clampToHalf(player, paddle.x, paddle.y, r);
   paddle.x = p.x;
   paddle.y = p.y;
   paddle.vx = (paddle.x - prevX) / dt;
@@ -85,7 +91,7 @@ export function movePaddle(paddle, player, input, dt) {
 export function collidePuckPaddle(puck, paddle) {
   const dx = puck.x - paddle.x;
   const dy = puck.y - paddle.y;
-  const minDist = PUCK_RADIUS + PADDLE_RADIUS;
+  const minDist = PUCK_RADIUS + radiusOf(paddle);
   const distSq = dx * dx + dy * dy;
   if (distSq >= minDist * minDist) return false;
 
@@ -166,7 +172,7 @@ export function checkGoal(puck) {
 }
 
 /**
- * One physics step. Mutates and returns the state.
+ * One physics step. Mutates the state (and records state.lastHitter).
  * inputs: [bottomInput, topInput], each { x, y, maxSpeed? } or null.
  * Returns a list of events: 'hit', 'wall', or { type: 'goal', scorer }.
  */
@@ -184,11 +190,14 @@ export function stepPhysics(state, inputs, dt) {
   puck.vx *= keep;
   puck.vy *= keep;
 
-  for (const paddle of paddles) {
-    if (collidePuckPaddle(puck, paddle)) events.push('hit');
-  }
+  paddles.forEach((paddle, player) => {
+    if (collidePuckPaddle(puck, paddle)) {
+      state.lastHitter = player;
+      events.push('hit');
+    }
+  });
   if (collidePuckWalls(puck)) events.push('wall');
-  capSpeed(puck);
+  capSpeed(puck, state.maxPuckSpeed ?? MAX_PUCK_SPEED);
 
   const scorer = checkGoal(puck);
   if (scorer !== null) events.push({ type: 'goal', scorer });
