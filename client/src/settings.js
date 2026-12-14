@@ -28,6 +28,7 @@ export const DEFAULTS = {
   trail: true, // the puck's glowing trail
   difficulty: 'medium', // the computer's level, pre-selected in Vs computer
   vibration: true, // phone controller buzz on hits and goals
+  theme: 'neon', // table look: neon | ice | retro | classic
 };
 
 function load() {

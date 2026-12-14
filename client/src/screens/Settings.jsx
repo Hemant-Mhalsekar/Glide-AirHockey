@@ -1,6 +1,7 @@
 import { DIFFICULTIES, DIFFICULTY_IDS } from '@glide/shared/bot.js';
 import { WIN_SCORE } from '@glide/shared/constants.js';
 import { playHit, unlock } from '../game/audio.js';
+import { THEMES, THEME_IDS } from '../game/themes.js';
 import { resetSettings, updateSettings, useSettings } from '../settings.js';
 
 function Toggle({ id, label, hint, checked, onChange }) {
@@ -66,6 +67,41 @@ export default function Settings({ onBack }) {
 
       <section className="settings-group" aria-labelledby="look-heading">
         <h3 id="look-heading">Look</h3>
+        <div className="theme-grid" role="radiogroup" aria-label="Table theme">
+          {THEME_IDS.map((id) => {
+            const t = THEMES[id];
+            return (
+              <button
+                key={id}
+                type="button"
+                role="radio"
+                aria-checked={s.theme === id}
+                className={`theme-card ${s.theme === id ? 'active' : ''}`}
+                onClick={() => updateSettings({ theme: id })}
+              >
+                <span
+                  className="theme-preview"
+                  aria-hidden="true"
+                  style={{
+                    '--t-table': t.table,
+                    '--t-line': t.line,
+                    '--t-rail': t.rail,
+                    '--t-puck': t.puck,
+                    '--t-p1': t.players[0],
+                    '--t-p2': t.players[1],
+                    '--t-glow': t.glow ? '0 0 8px' : '0 0 0',
+                  }}
+                >
+                  <span className="tp-paddle tp-top" />
+                  <span className="tp-puck" />
+                  <span className="tp-paddle tp-bottom" />
+                </span>
+                <span className="theme-name">{t.label}</span>
+                <span className="setting-hint">{t.description}</span>
+              </button>
+            );
+          })}
+        </div>
         <Toggle
           id="effects"
           label="Screen shake and goal flash"

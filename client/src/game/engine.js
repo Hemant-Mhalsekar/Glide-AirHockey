@@ -6,7 +6,8 @@ import { createGame, updateGame, pauseGame, resumeGame, STATUS } from '@glide/sh
 import { speedOf, movePaddle } from '@glide/shared/physics.js';
 import { createBot, mirrorState, unmirrorInput } from '@glide/shared/bot.js';
 import { createInput } from './input.js';
-import { render, computeView, COLORS } from './render.js';
+import { render, computeView } from './render.js';
+import { getTheme } from './themes.js';
 import * as audio from './audio.js';
 import { getSettings } from '../settings.js';
 
@@ -61,7 +62,7 @@ export function createEngine(
   let lastScore = '';
   let lastStatus = null;
   let lastCountdown = null;
-  const fx = { trail: [], shake: 0, flash: 0, flashColor: COLORS.bottom };
+  const fx = { trail: [], shake: 0, flash: 0, flashPlayer: PLAYER.BOTTOM };
 
   function toLogical(clientX, clientY) {
     const rect = canvas.getBoundingClientRect();
@@ -115,7 +116,7 @@ export function createEngine(
           audio.playGoal();
           fx.shake = 14;
           fx.flash = 0.6;
-          fx.flashColor = state.lastScorer === PLAYER.BOTTOM ? COLORS.bottom : COLORS.top;
+          fx.flashPlayer = state.lastScorer ?? PLAYER.BOTTOM;
           fx.trail.length = 0;
           callbacks.onEvent?.({ type: 'goal', scorer: state.lastScorer, score: [...state.score] });
           break;
@@ -215,7 +216,7 @@ export function createEngine(
 
   function draw() {
     if (!cssWidth) return;
-    const { effects, trail } = getSettings();
+    const { effects, trail, theme } = getSettings();
     // Settings can turn off screen shake / goal flash and the puck trail.
     const shown = {
       ...fx,
@@ -223,7 +224,7 @@ export function createEngine(
       flash: effects ? fx.flash : 0,
       trail: trail ? fx.trail : [],
     };
-    render(ctx, state, view, cssWidth, cssHeight, shown, flip);
+    render(ctx, state, view, cssWidth, cssHeight, shown, flip, getTheme(theme));
   }
 
   function frame(now) {
