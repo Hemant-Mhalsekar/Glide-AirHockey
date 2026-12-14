@@ -9,7 +9,7 @@ Neon air hockey in your browser. Built with React, HTML Canvas and plain JavaScr
 | Local 2 players (one screen)           | ✅ Playable |
 | Vs computer (Easy, Medium, Hard)       | ✅ Playable |
 | Phones as controllers (scan a QR code) | ✅ Playable |
-| Online with a friend (room code)       | Phase 3     |
+| Online with a friend (room code)       | ✅ Playable |
 
 ## Controls
 
@@ -34,6 +34,20 @@ npm run dev
 
 This starts the website (http://localhost:5173) and the game server (port 3001) together. The server is only needed for phone controllers; the other modes work without it.
 
+### Online with a friend
+
+1. Play → **Online with a friend** → **Create a room**.
+2. Send your friend the link (Share / Copy link), or tell them the 5-letter code.
+3. Your friend opens the link (or Play → Online → types the code). Both press **Ready**.
+
+The server runs the match; each browser draws your own paddle straight away and the puck about 0.1 s in the past, so lag doesn't make things jump. If someone's connection drops, the match pauses for up to 15 seconds for them to come back.
+
+To try it on one computer, open the site in two browser windows (one can be a private window). To feel a slow connection, start the server with simulated lag:
+
+```bash
+SIMULATED_LAG_MS=150 npm run dev
+```
+
 ### Phone controllers
 
 1. Run `npm run dev` on your laptop. Your phone must be on the **same Wi-Fi**.
@@ -43,16 +57,16 @@ This starts the website (http://localhost:5173) and the game server (port 3001) 
 
 If phones can't connect, check that your laptop's firewall allows Node.js on ports 5173 and 3001.
 
-| Command              | What it does                          |
-| -------------------- | ------------------------------------- |
-| `npm run dev`        | Start the website and the game server |
-| `npm run dev:client` | Start only the website                |
-| `npm run dev:server` | Start only the game server            |
-| `npm test`           | Run the physics, bot and server tests |
-| `npm run build`      | Build the site into `client/dist`     |
-| `npm start`          | Run the game server (production)      |
-| `npm run lint`       | Check code with ESLint                |
-| `npm run format`     | Format code with Prettier             |
+| Command              | What it does                                  |
+| -------------------- | --------------------------------------------- |
+| `npm run dev`        | Start the website and the game server         |
+| `npm run dev:client` | Start only the website                        |
+| `npm run dev:server` | Start only the game server                    |
+| `npm test`           | Run the physics, bot, server and online tests |
+| `npm run build`      | Build the site into `client/dist`             |
+| `npm start`          | Run the game server (production)              |
+| `npm run lint`       | Check code with ESLint                        |
+| `npm run format`     | Format code with Prettier                     |
 
 ## Project structure
 
@@ -62,12 +76,15 @@ shared/            Pure game logic: no DOM, canvas or sockets (the server will r
   physics.js       Paddle movement, collisions, walls, goals
   game.js          Match rules: countdown, serve, scoring, stalling, pause, win
   bot.js           Computer player and the Easy / Medium / Hard settings
-  events.js        Socket event names used by the browser and the server
+  events.js        Socket event names and online timing, used by the browser and the server
 client/            React + Vite web app
   src/game/        engine.js (loop), render.js (canvas), input.js, audio.js
-  src/net/         Socket connection and the phone-controller host
-  src/screens/     Home, ModeSelect, Game, PadLobby (QR code), Pad (the phone's touchpad)
-server/            Node + Express + Socket.io: rooms and input relay for phones
+  src/net/         Socket connection, phone-controller host, online client (interpolation)
+  src/screens/     Home, ModeSelect, Game, PadLobby (QR code), Pad (the phone's touchpad),
+                   OnlineLobby (create / join a room)
+server/            Node + Express + Socket.io
+  rooms.js         Phone-controller rooms (input relay only)
+  online.js        Online rooms: runs the shared physics at 120 Hz, sends snapshots at 30 Hz
 tests/             Vitest tests for shared/
 ```
 

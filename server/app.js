@@ -8,6 +8,7 @@ import express from 'express';
 import { Server } from 'socket.io';
 import { EVENTS, MAX_INPUTS_PER_SECOND } from '@glide/shared/events.js';
 import { createRoomStore } from './rooms.js';
+import { createOnlineManager } from './online.js';
 
 /** IPv4 addresses of this machine on the local network (for QR codes in development). */
 export function lanAddresses() {
@@ -27,18 +28,36 @@ function clamp01(v) {
 
 /**
  * clientOrigin: which website may connect ('*' in development).
- * Returns { app, server, io, rooms } so tests can start it on any port.
+ * simulatedLagMs: for testing online play on one machine; adds this much round-trip delay
+ *   to online messages (half each way). Leave at 0 in production.
+ * Returns { app, server, io, rooms, online } so tests can start it on any port.
  */
-export function createGameServer({ clientOrigin = '*' } = {}) {
+export function createGameServer({ clientOrigin = '*', simulatedLagMs = 0 } = {}) {
   const app = express();
   const server = http.createServer(app);
   const io = new Server(server, {
     cors: { origin: clientOrigin === '*' ? true : clientOrigin.split(',') },
   });
   const rooms = createRoomStore();
+  const oneWayLag = Math.max(0, simulatedLagMs) / 2;
+  const later = (fn) => (oneWayLag ? setTimeout(fn, oneWayLag) : fn());
+
+  // Online 1v1: the server runs the physics for every room at a fixed rate.
+  const online = createOnlineManager({
+    send: (socketId, event, payload) => later(() => io.to(socketId).emit(event, payload)),
+  });
+  let lastTick = performance.now();
+  const loop = setInterval(() => {
+    const now = performance.now();
+    online.tick(Math.min(0.25, (now - lastTick) / 1000));
+    lastTick = now;
+  }, 1000 / 120);
+  server.on('close', () => clearInterval(loop));
 
   app.get('/', (_req, res) => res.type('text').send('Glide game server is running.'));
-  app.get('/health', (_req, res) => res.json({ ok: true, rooms: rooms.size() }));
+  app.get('/health', (_req, res) =>
+    res.json({ ok: true, rooms: rooms.size(), onlineRooms: online.size() }),
+  );
   // The host page asks this in development so its QR code can point phones at the laptop's IP.
   app.get('/lan', (_req, res) => {
     res.set('Access-Control-Allow-Origin', '*');
@@ -114,7 +133,35 @@ export function createGameServer({ clientOrigin = '*' } = {}) {
       io.to(found.room.hostId).volatile.emit(EVENTS.PAD_INPUT, { seat: found.seat, input });
     });
 
+    // ----- Online 1v1 -----
+    socket.on(EVENTS.ONLINE_CREATE, (reply) => {
+      const result = online.create(socket.id);
+      if (typeof reply === 'function') reply(result);
+    });
+
+    socket.on(EVENTS.ONLINE_JOIN, (msg, reply) => {
+      const result = online.join(msg?.code, socket.id, msg?.token);
+      if (typeof reply === 'function') reply(result);
+    });
+
+    socket.on(EVENTS.ONLINE_READY, () => online.ready(socket.id));
+    socket.on(EVENTS.ONLINE_REMATCH, () => online.rematch(socket.id));
+    socket.on(EVENTS.ONLINE_LEAVE, () => online.leave(socket.id));
+
+    let onlineInputs = 0;
+    let onlineWindow = 0;
+    socket.on(EVENTS.ONLINE_INPUT, (msg) => {
+      const now = Date.now();
+      if (now - onlineWindow > 1000) {
+        onlineWindow = now;
+        onlineInputs = 0;
+      }
+      if (++onlineInputs > MAX_INPUTS_PER_SECOND) return;
+      later(() => online.input(socket.id, msg));
+    });
+
     socket.on('disconnect', () => {
+      online.disconnect(socket.id);
       closeRoom(rooms.findHosted(socket.id));
       const found = rooms.padDisconnected(socket.id);
       if (found) {
@@ -124,5 +171,5 @@ export function createGameServer({ clientOrigin = '*' } = {}) {
     });
   });
 
-  return { app, server, io, rooms };
+  return { app, server, io, rooms, online };
 }
