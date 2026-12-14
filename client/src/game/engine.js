@@ -3,7 +3,7 @@
 
 import { STEP, MAX_PUCK_SPEED, PLAYER, TABLE } from '@glide/shared/constants.js';
 import { createGame, updateGame, pauseGame, resumeGame, STATUS } from '@glide/shared/game.js';
-import { speedOf } from '@glide/shared/physics.js';
+import { speedOf, movePaddle } from '@glide/shared/physics.js';
 import { createBot } from '@glide/shared/bot.js';
 import { createInput } from './input.js';
 import { render, computeView, COLORS } from './render.js';
@@ -26,7 +26,8 @@ export function padToTable(seat, input) {
 }
 
 /**
- * callbacks: { onScore(score), onStatus(status), onOver(winner, score), onEvent(event) }
+ * callbacks: { onScore(score), onStatus(status), onOver(winner, score), onEvent(event),
+ *   onDropped(droppedBySeat, secondsLeft) (online only) }
  * React uses these to show the scoreboard and menus; they fire only on change.
  * onEvent gets { type: 'hit', player, strength } | { type: 'goal', scorer, score }
  *   | { type: 'over', winner, score }.
@@ -34,14 +35,22 @@ export function padToTable(seat, input) {
  *   mode: 'local' | 'bot' | 'pad'
  *   difficulty: 'easy' | 'medium' | 'hard' (the computer, in 'bot' mode or an empty phone seat)
  *   padHost: phone-controller connection, in 'pad' mode
+ *   onlineClient: connection to an online match, in 'online' mode. The server runs the
+ *     physics; this engine only draws its snapshots and predicts this player's own paddle.
  */
 export function createEngine(
   canvas,
   callbacks = {},
-  { mode = 'local', difficulty = 'medium', padHost = null } = {},
+  { mode = 'local', difficulty = 'medium', padHost = null, onlineClient = null } = {},
 ) {
   const ctx = canvas.getContext('2d');
   let state = createGame();
+  const online = mode === 'online' && onlineClient;
+  const mySeat = online ? onlineClient.info.seat : null;
+  const flip = mySeat === PLAYER.TOP; // online Player 2 sees the table turned round
+  let ownPaddle = null; // online: where this player's paddle is drawn, without waiting for the server
+  let sentTarget = null;
+  let lastDropKey = '';
   let view = { scale: 1, offsetX: 0, offsetY: 0 };
   let cssWidth = 0;
   let cssHeight = 0;
@@ -55,15 +64,16 @@ export function createEngine(
 
   function toLogical(clientX, clientY) {
     const rect = canvas.getBoundingClientRect();
-    return {
-      x: (clientX - rect.left - view.offsetX) / view.scale,
-      y: (clientY - rect.top - view.offsetY) / view.scale,
-    };
+    const x = (clientX - rect.left - view.offsetX) / view.scale;
+    const y = (clientY - rect.top - view.offsetY) / view.scale;
+    return flip ? { x: TABLE.width - x, y: TABLE.height - y } : { x, y };
   }
 
   // In phone mode, the computer plays Player 2 until a second phone joins.
   const bot = mode === 'bot' || mode === 'pad' ? createBot(difficulty) : null;
   const input = createInput(canvas, toLogical, { twoPlayer: mode === 'local' });
+  // Online, a pointer controls this player's own paddle, wherever they sit.
+  const myInput = () => input.read(state)[PLAYER.BOTTOM];
 
   function resize() {
     const rect = canvas.getBoundingClientRect();
@@ -131,6 +141,14 @@ export function createEngine(
       callbacks.onStatus?.(state.status);
       if (state.status === STATUS.OVER) callbacks.onOver?.(state.winner, [...state.score]);
     }
+    if (online && state.dropped) {
+      // Tell the screen when the other player drops or comes back (and the seconds left).
+      const key = `${state.dropped.join()}|${Math.ceil(state.graceLeft ?? 0)}`;
+      if (key !== lastDropKey) {
+        lastDropKey = key;
+        callbacks.onDropped?.(state.dropped, Math.ceil(state.graceLeft ?? 0));
+      }
+    }
     if (state.status === STATUS.COUNTDOWN) {
       const n = Math.ceil(state.timer);
       if (n !== lastCountdown) {
@@ -159,9 +177,42 @@ export function createEngine(
     }
   }
 
+  /**
+   * Online: build this frame's state from the server's snapshots, then draw this
+   * player's own paddle where their mouse or finger has taken it (prediction), so it
+   * never feels laggy. The puck and the other paddle come from the server, slightly
+   * in the past, blended smoothly between snapshots (interpolation).
+   */
+  function onlineFrame(elapsed) {
+    const snap = onlineClient.sample();
+    if (!snap) return;
+    const target = myInput();
+
+    if (!ownPaddle || !target) {
+      const server = snap.serverPaddles[mySeat];
+      ownPaddle = { x: server.x, y: server.y, vx: 0, vy: 0 };
+    }
+    if (target && elapsed > 0) movePaddle(ownPaddle, mySeat, target, elapsed);
+
+    if (target && (!sentTarget || target.x !== sentTarget.x || target.y !== sentTarget.y)) {
+      onlineClient.sendInput({ x: target.x, y: target.y });
+      sentTarget = target;
+    }
+
+    const paddles = snap.paddles.map((p) => ({ ...p }));
+    paddles[mySeat] = { ...ownPaddle };
+    state = { ...state, ...snap, paddles };
+    if (state.status === STATUS.PLAYING) {
+      fx.trail.push({ x: state.puck.x, y: state.puck.y });
+      if (fx.trail.length > TRAIL_LENGTH) fx.trail.shift();
+    }
+  }
+
+  if (online) onlineClient.onEvents(handleEvents);
+
   function draw() {
     if (!cssWidth) return;
-    render(ctx, state, view, cssWidth, cssHeight, fx);
+    render(ctx, state, view, cssWidth, cssHeight, fx, flip);
   }
 
   function frame(now) {
@@ -170,7 +221,9 @@ export function createEngine(
     const elapsed = lastTime === null ? 0 : Math.min(t - lastTime, MAX_FRAME_TIME);
     lastTime = t;
 
-    if (state.status !== STATUS.PAUSED) {
+    if (online) {
+      onlineFrame(elapsed);
+    } else if (state.status !== STATUS.PAUSED) {
       accumulator += elapsed;
       while (accumulator >= STEP) {
         step(STEP);
@@ -197,9 +250,10 @@ export function createEngine(
       rafId = null;
     },
     pause() {
-      pauseGame(state);
+      if (!online) pauseGame(state); // online matches can't be paused by one player
     },
     resume() {
+      if (online) return;
       resumeGame(state);
       accumulator = 0;
     },
@@ -208,6 +262,7 @@ export function createEngine(
       else this.pause();
     },
     restart() {
+      if (online) return; // online rematches go through the server
       state = createGame();
       bot?.reset();
       accumulator = 0;
@@ -222,6 +277,7 @@ export function createEngine(
       this.stop();
       resizeObserver.disconnect();
       input.destroy();
+      if (online) onlineClient.onEvents(null);
     },
   };
 }

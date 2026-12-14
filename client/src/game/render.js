@@ -147,8 +147,9 @@ function centreText(ctx, text, size, color, y = TABLE.height / 2) {
 /**
  * Draw one frame.
  * fx: { trail, shake, flash, flashColor } visual effects owned by the engine.
+ * flip: turn the table round (online Player 2 sees their own paddle at the bottom).
  */
-export function render(ctx, state, view, cssWidth, cssHeight, fx) {
+export function render(ctx, state, view, cssWidth, cssHeight, fx, flip = false) {
   ctx.fillStyle = COLORS.background;
   ctx.fillRect(0, 0, cssWidth, cssHeight);
 
@@ -158,6 +159,11 @@ export function render(ctx, state, view, cssWidth, cssHeight, fx) {
   ctx.translate(view.offsetX + shakeX, view.offsetY + shakeY);
   ctx.scale(view.scale, view.scale);
 
+  ctx.save();
+  if (flip) {
+    ctx.translate(TABLE.width, TABLE.height);
+    ctx.rotate(Math.PI);
+  }
   drawTable(ctx);
   drawTrail(ctx, fx.trail);
   if (state.status !== STATUS.GOAL) {
@@ -175,6 +181,7 @@ export function render(ctx, state, view, cssWidth, cssHeight, fx) {
     ctx.fill();
     ctx.restore();
   }
+  ctx.restore(); // end of the (maybe flipped) table; text below is always upright
 
   if (state.status === STATUS.COUNTDOWN) {
     const n = Math.ceil(state.timer);

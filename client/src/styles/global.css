@@ -305,8 +305,11 @@ kbd {
   text-shadow: 0 0 14px var(--bottom);
 }
 
-.hud-score.top {
+.hud-score.right {
   justify-content: flex-end;
+}
+
+.hud-score.top {
   color: var(--top);
   text-shadow: 0 0 14px var(--top);
 }
@@ -660,4 +663,32 @@ kbd {
 .code-input:focus-visible {
   outline: 3px solid var(--bottom);
   outline-offset: 3px;
+}
+
+/* ---------- Online lobby ---------- */
+
+.join-form {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: min(320px, 100%);
+}
+
+.join-row {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+}
+
+.join-row .code-input {
+  flex: 1;
+  min-width: 0;
+  font-size: 24px;
+}
+
+.form-error {
+  margin: 0;
+  color: #fbbf24;
+  font-size: 14px;
 }
