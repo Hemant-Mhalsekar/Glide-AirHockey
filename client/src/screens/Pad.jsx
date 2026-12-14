@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { EVENTS } from '@glide/shared/events.js';
 import { connect } from '../net/socket.js';
+import { getSettings } from '../settings.js';
 
 const SEND_EVERY_MS = 16; // about 60 updates a second
 const COLORS = ['var(--bottom)', 'var(--top)'];
@@ -29,6 +30,7 @@ function saveToken(code, token) {
 }
 
 function vibrate(pattern) {
+  if (!getSettings().vibration) return;
   try {
     navigator.vibrate?.(pattern);
   } catch {

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { DIFFICULTIES, DIFFICULTY_IDS } from '@glide/shared/bot.js';
+import { getSettings, updateSettings } from '../settings.js';
 
 const MODES = [
   { id: 'local', name: 'Local 2 players', desc: 'Two players, one screen', ready: true },
@@ -14,15 +15,9 @@ const DIFFICULTY_NOTES = {
   hard: 'Fast, reads bounces, hits hard',
 };
 
-const STORAGE_KEY = 'glide:difficulty';
-
 function savedDifficulty() {
-  try {
-    const d = localStorage.getItem(STORAGE_KEY);
-    return DIFFICULTY_IDS.includes(d) ? d : 'medium';
-  } catch {
-    return 'medium';
-  }
+  const d = getSettings().difficulty;
+  return DIFFICULTY_IDS.includes(d) ? d : 'medium';
 }
 
 export default function ModeSelect({ onPick, onBack }) {
@@ -31,11 +26,7 @@ export default function ModeSelect({ onPick, onBack }) {
 
   if (step === 'difficulty') {
     const start = () => {
-      try {
-        localStorage.setItem(STORAGE_KEY, difficulty);
-      } catch {
-        // Storage unavailable: the choice still works for this game.
-      }
+      updateSettings({ difficulty });
       onPick({ mode: 'bot', difficulty });
     };
     return (

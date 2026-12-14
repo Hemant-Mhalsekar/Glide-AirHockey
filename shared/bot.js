@@ -62,6 +62,25 @@ export function predictCrossingX(x, y, vx, vy, lineY, bounces = true) {
   return lo + (pos <= span ? pos : 2 * span - pos);
 }
 
+const flipBody = (b) => ({ ...b, y: TABLE.height - b.y, vy: -(b.vy ?? 0) });
+
+/**
+ * The game as the bottom player sees it (table turned round), so a bot that
+ * plays the top half can also play the bottom half. Flip its answer back with
+ * unmirrorInput.
+ */
+export function mirrorState(state) {
+  return {
+    ...state,
+    puck: flipBody(state.puck),
+    paddles: [flipBody(state.paddles[1]), flipBody(state.paddles[0])],
+  };
+}
+
+export function unmirrorInput(input) {
+  return input && { ...input, y: TABLE.height - input.y };
+}
+
 /**
  * level: 'easy' | 'medium' | 'hard'
  * rng: random number source (pass a seeded one in tests).
