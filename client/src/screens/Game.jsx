@@ -4,28 +4,65 @@ import { STATUS } from '@glide/shared/game.js';
 import { DIFFICULTIES } from '@glide/shared/bot.js';
 import SoundToggle from '../components/SoundToggle.jsx';
 
-export default function Game({ mode = 'local', difficulty = 'medium', onMenu }) {
+export default function Game({ mode = 'local', difficulty = 'medium', padHost = null, onMenu }) {
   const vsBot = mode === 'bot';
+  const [topIsCpu, setTopIsCpu] = useState(mode === 'pad' && !padHost?.seatTaken(1));
   const names = vsBot ? ['You', 'Computer'] : ['Player 1', 'Player 2'];
-  const tags = vsBot ? ['YOU', `CPU · ${DIFFICULTIES[difficulty].label}`] : ['P1', 'P2'];
+  const tags = vsBot
+    ? ['YOU', `CPU · ${DIFFICULTIES[difficulty].label}`]
+    : ['P1', topIsCpu ? 'P2 · CPU' : 'P2'];
   const canvasRef = useRef(null);
   const engineRef = useRef(null);
   const [score, setScore] = useState([0, 0]);
   const [status, setStatus] = useState(STATUS.COUNTDOWN);
   const [winner, setWinner] = useState(null);
+  const [dropped, setDropped] = useState([]); // seats whose phone disconnected mid-game
 
   useEffect(() => {
+    // Tell phones about hits, goals and the score, so they can buzz and show it.
+    const toPhones = (e) => {
+      if (!padHost) return;
+      if (e.type === 'hit') {
+        if (padHost.hasPhone(e.player)) {
+          padHost.feedback({ seat: e.player, kind: 'hit', strength: e.strength });
+        }
+        return;
+      }
+      for (const seat of [0, 1]) {
+        if (!padHost.hasPhone(seat)) continue;
+        if (e.type === 'goal') {
+          padHost.feedback({ seat, kind: 'goal', mine: e.scorer === seat, score: e.score });
+        } else if (e.type === 'over') {
+          padHost.feedback({ seat, kind: 'over', mine: e.winner === seat, score: e.score });
+        }
+      }
+    };
+
     const engine = createEngine(
       canvasRef.current,
       {
-        onScore: setScore,
+        onScore: (s) => {
+          setScore(s);
+          padHost?.feedback({ kind: 'score', score: s });
+        },
         onStatus: setStatus,
         onOver: (w) => setWinner(w),
+        onEvent: toPhones,
       },
-      { mode, difficulty },
+      { mode, difficulty, padHost },
     );
     engineRef.current = engine;
     engine.start();
+
+    // Pause if a phone drops out mid-game; it can rejoin with the same link.
+    padHost?.listen((info) => {
+      const lost = info.seats
+        .map((seat, i) => (seat.taken && !seat.connected ? i : -1))
+        .filter((i) => i !== -1);
+      setDropped(lost);
+      setTopIsCpu(!info.seats[1]?.taken);
+      if (lost.length) engine.pause();
+    });
 
     function onKey(e) {
       if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') engine.togglePause();
@@ -38,13 +75,15 @@ export default function Game({ mode = 'local', difficulty = 'medium', onMenu }) 
     return () => {
       window.removeEventListener('keydown', onKey);
       document.removeEventListener('visibilitychange', onHidden);
+      padHost?.listen(null);
       engine.destroy();
     };
-  }, [mode, difficulty]);
+  }, [mode, difficulty, padHost]);
 
   const rematch = () => {
     setWinner(null);
     engineRef.current.restart();
+    padHost?.feedback({ kind: 'restart', score: [0, 0] });
   };
 
   return (
@@ -77,6 +116,12 @@ export default function Game({ mode = 'local', difficulty = 'medium', onMenu }) 
         <div className="overlay">
           <div className="panel">
             <h2>Paused</h2>
+            {dropped.map((seat) => (
+              <p key={seat} className="notice small" role="alert">
+                Player {seat + 1}&apos;s phone disconnected. Open the same link on that phone to
+                rejoin, then press Resume.
+              </p>
+            ))}
             <button
               type="button"
               className="button primary"

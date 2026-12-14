@@ -8,17 +8,18 @@ Neon air hockey in your browser. Built with React, HTML Canvas and plain JavaScr
 | -------------------------------------- | ----------- |
 | Local 2 players (one screen)           | ✅ Playable |
 | Vs computer (Easy, Medium, Hard)       | ✅ Playable |
-| Phones as controllers (scan a QR code) | Phase 3a    |
+| Phones as controllers (scan a QR code) | ✅ Playable |
 | Online with a friend (room code)       | Phase 3     |
 
 ## Controls
 
-| Player                  | Desktop      | Phone or tablet         |
-| ----------------------- | ------------ | ----------------------- |
-| Player 1 (bottom, cyan) | Mouse        | Drag in the bottom half |
-| Player 2 (top, pink)    | Arrow keys   | Drag in the top half    |
-| You, in Vs computer     | Mouse        | Drag anywhere           |
-| Pause                   | `Esc` or `P` | Pause button            |
+| Player                  | Desktop      | Phone or tablet          |
+| ----------------------- | ------------ | ------------------------ |
+| Player 1 (bottom, cyan) | Mouse        | Drag in the bottom half  |
+| Player 2 (top, pink)    | Arrow keys   | Drag in the top half     |
+| You, in Vs computer     | Mouse        | Drag anywhere            |
+| Phone controllers       | —            | Drag on your phone's pad |
+| Pause                   | `Esc` or `P` | Pause button             |
 
 First to 7 goals wins. A slow puck stuck in one half for 5 seconds goes to the other player.
 
@@ -31,16 +32,27 @@ npm install
 npm run dev
 ```
 
-Open the address Vite prints (usually http://localhost:5173). To try it on a phone on the same Wi-Fi, open the "Network" address Vite prints.
+This starts the website (http://localhost:5173) and the game server (port 3001) together. The server is only needed for phone controllers; the other modes work without it.
 
-| Command           | What it does                      |
-| ----------------- | --------------------------------- |
-| `npm run dev`     | Start the dev server              |
-| `npm test`        | Run the physics and rules tests   |
-| `npm run build`   | Build the site into `client/dist` |
-| `npm run preview` | Serve the built site locally      |
-| `npm run lint`    | Check code with ESLint            |
-| `npm run format`  | Format code with Prettier         |
+### Phone controllers
+
+1. Run `npm run dev` on your laptop. Your phone must be on the **same Wi-Fi**.
+2. On the laptop, open the site, then Play → **Phone controllers**.
+3. Scan the QR code with each phone (or open the link shown under it). Phone 1 is Player 1 (cyan), phone 2 is Player 2 (pink).
+4. Press **Start**. Drag on your phone to move your paddle. With only one phone, the computer plays Player 2.
+
+If phones can't connect, check that your laptop's firewall allows Node.js on ports 5173 and 3001.
+
+| Command              | What it does                          |
+| -------------------- | ------------------------------------- |
+| `npm run dev`        | Start the website and the game server |
+| `npm run dev:client` | Start only the website                |
+| `npm run dev:server` | Start only the game server            |
+| `npm test`           | Run the physics, bot and server tests |
+| `npm run build`      | Build the site into `client/dist`     |
+| `npm start`          | Run the game server (production)      |
+| `npm run lint`       | Check code with ESLint                |
+| `npm run format`     | Format code with Prettier             |
 
 ## Project structure
 
@@ -50,16 +62,30 @@ shared/            Pure game logic: no DOM, canvas or sockets (the server will r
   physics.js       Paddle movement, collisions, walls, goals
   game.js          Match rules: countdown, serve, scoring, stalling, pause, win
   bot.js           Computer player and the Easy / Medium / Hard settings
+  events.js        Socket event names used by the browser and the server
 client/            React + Vite web app
   src/game/        engine.js (loop), render.js (canvas), input.js, audio.js
-  src/screens/     Home, ModeSelect, Game
+  src/net/         Socket connection and the phone-controller host
+  src/screens/     Home, ModeSelect, Game, PadLobby (QR code), Pad (the phone's touchpad)
+server/            Node + Express + Socket.io: rooms and input relay for phones
 tests/             Vitest tests for shared/
 ```
 
 How a frame works: `input.js` turns mouse, keys and touches into paddle targets → `game.js` and `physics.js` step the state at a fixed 120 Hz → `render.js` draws it. React only shows menus and the score.
 
-## Deploy (Vercel)
+## Deploy
 
-`vercel.json` is set up. On [vercel.com](https://vercel.com), choose **Add New → Project**, import this GitHub repo and keep the root directory as the repo root. Vercel builds with `npm run build` and serves `client/dist`. Every push to `main` deploys again.
+The website goes on **Vercel** and the game server on **Render** (Vercel can't keep the long-lived WebSocket connections the server needs).
 
-The online and phone-controller game server (Phase 3) needs long-lived WebSocket connections, which Vercel doesn't run, so it will go on Render or Railway. The website itself stays on Vercel.
+**1. Game server on Render**
+
+- On [render.com](https://render.com), choose **New → Blueprint** and pick this repo. `render.yaml` sets everything up (free plan, Singapore region).
+- In the service's **Environment** tab, set `CLIENT_ORIGIN` to your Vercel URL, e.g. `https://glide.vercel.app`.
+- Note the server's URL, e.g. `https://glide-server.onrender.com`. Opening it should say "Glide game server is running."
+
+**2. Website on Vercel**
+
+- On [vercel.com](https://vercel.com), choose **Add New → Project** and import this repo. `vercel.json` handles the build.
+- Under **Settings → Environment Variables**, add `VITE_SERVER_URL` = your Render URL, then redeploy.
+
+The free Render plan sleeps after about 15 minutes idle, so the first phone game after a break can take up to a minute to connect.

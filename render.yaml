@@ -1,0 +1,15 @@
+# Render Blueprint for the Glide game server (Render → New → Blueprint → pick this repo).
+services:
+  - type: web
+    name: glide-server
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm install --omit=dev --workspace server --include-workspace-root=false
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: '22'
+      - key: CLIENT_ORIGIN
+        sync: false # set to your Vercel URL in the Render dashboard

@@ -4,7 +4,7 @@ import { DIFFICULTIES, DIFFICULTY_IDS } from '@glide/shared/bot.js';
 const MODES = [
   { id: 'local', name: 'Local 2 players', desc: 'Two players, one screen', ready: true },
   { id: 'bot', name: 'Vs computer', desc: 'Easy, Medium, Hard', ready: true },
-  { id: 'pad', name: 'Phone controllers', desc: 'Scan a QR code to play', ready: false },
+  { id: 'pad', name: 'Phone controllers', desc: 'Scan a QR code to play', ready: true },
   { id: 'online', name: 'Online with a friend', desc: 'Share a room code', ready: false },
 ];
 
