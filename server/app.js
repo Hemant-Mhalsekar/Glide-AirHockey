@@ -129,8 +129,11 @@ export function createGameServer({ clientOrigin = '*', simulatedLagMs = 0 } = {}
         const y = clamp01(msg.y);
         if (x === null || y === null) return;
         input = { x, y };
+        if (msg.lunge === true) input.lunge = true; // a flick of the phone (tilt mode)
       }
-      io.to(found.room.hostId).volatile.emit(EVENTS.PAD_INPUT, { seat: found.seat, input });
+      // A flick must arrive, so only plain position updates may be dropped under load.
+      const target = input?.lunge ? io.to(found.room.hostId) : io.to(found.room.hostId).volatile;
+      target.emit(EVENTS.PAD_INPUT, { seat: found.seat, input });
     });
 
     // ----- Online 1v1 -----

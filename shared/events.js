@@ -8,7 +8,7 @@ export const EVENTS = {
 
   // Phone pads
   PAD_JOIN: 'pad:join', // pad -> server: { code, token? }; reply { ok, seat, token } or { ok: false, reason }
-  PAD_INPUT: 'pad:input', // pad -> server -> host: { x, y } from 0 to 1, or null when the finger lifts
+  PAD_INPUT: 'pad:input', // pad -> server -> host: { x, y } from 0 to 1 (+ lunge: true on a flick), or null
   PAD_FEEDBACK: 'pad:feedback', // host -> server -> pad: { kind: 'hit' | 'goal' | 'over' | 'state', ... }
   ROOM_CLOSED: 'room:closed', // server -> pads: the host left
 

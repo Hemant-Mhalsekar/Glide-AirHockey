@@ -3,12 +3,13 @@ import { io } from 'socket.io-client';
 /**
  * Where the game server is.
  * Production: set SERVER_URL (e.g. https://glide-server.onrender.com) in Vercel.
- * Development: the same machine as the page, port 3001, so phones on your Wi-Fi reach it too.
+ * Development: the page's own address; Vite forwards game traffic to the server on
+ * port 3001 (see vite.config.js), which also works over HTTPS and from phones.
  */
 export function serverUrl() {
   const fromEnv = import.meta.env.SERVER_URL || import.meta.env.VITE_SERVER_URL;
   if (fromEnv) return fromEnv.replace(/\/$/, '');
-  return `${window.location.protocol}//${window.location.hostname}:3001`;
+  return window.location.origin;
 }
 
 export function connect() {

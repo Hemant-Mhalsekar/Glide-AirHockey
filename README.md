@@ -25,13 +25,13 @@ Neon air hockey in your browser. Built with React, HTML Canvas and plain JavaScr
 
 ## Controls
 
-| Player                  | Desktop      | Phone or tablet          |
-| ----------------------- | ------------ | ------------------------ |
-| Player 1 (bottom, cyan) | Mouse        | Drag in the bottom half  |
-| Player 2 (top, pink)    | Arrow keys   | Drag in the top half     |
-| You, in Vs computer     | Mouse        | Drag anywhere            |
-| Phone controllers       | —            | Drag on your phone's pad |
-| Pause                   | `Esc` or `P` | Pause button             |
+| Player                  | Desktop      | Phone or tablet                                              |
+| ----------------------- | ------------ | ------------------------------------------------------------ |
+| Player 1 (bottom, cyan) | Mouse        | Drag in the bottom half                                      |
+| Player 2 (top, pink)    | Arrow keys   | Drag in the top half                                         |
+| You, in Vs computer     | Mouse        | Drag anywhere                                                |
+| Phone controllers       | —            | Drag on your phone's pad, or tilt the phone (flick to smash) |
+| Pause                   | `Esc` or `P` | Pause button                                                 |
 
 First to 7 goals wins. A slow puck stuck in one half for 5 seconds goes to the other player.
 
@@ -79,20 +79,34 @@ SIMULATED_LAG_MS=150 npm run dev
 1. Run `npm run dev` on your laptop. Your phone must be on the **same Wi-Fi**.
 2. On the laptop, open the site, then Play → **Phone controllers**.
 3. Scan the QR code with each phone (or open the link shown under it). Phone 1 is Player 1 (cyan), phone 2 is Player 2 (pink).
-4. Press **Start**. Drag on your phone to move your paddle. With only one phone, the computer plays Player 2.
+4. Press **Start**. With only one phone, the computer plays Player 2.
 
-If phones can't connect, check that your laptop's firewall allows Node.js on ports 5173 and 3001.
+Each phone chooses how to control its paddle (top of the phone screen):
 
-| Command              | What it does                                            |
-| -------------------- | ------------------------------------------------------- |
-| `npm run dev`        | Start the website and the game server                   |
-| `npm run dev:client` | Start only the website                                  |
-| `npm run dev:server` | Start only the game server                              |
-| `npm test`           | Run the physics, bot, power-up, server and online tests |
-| `npm run build`      | Build the site into `client/dist`                       |
-| `npm start`          | Run the game server (production)                        |
-| `npm run lint`       | Check code with ESLint                                  |
-| `npm run format`     | Format code with Prettier                               |
+- **Touch:** drag a finger on the pad.
+- **Tilt:** tap **Enable tilt**, hold the phone comfortably and tilt it: left/right slides the paddle, tipping the top away moves it up the table. **Flick** the phone forward to lunge and smash the puck. **Re-centre** makes the way you're holding it the middle again. iPhones ask for permission to use motion sensors the first time.
+
+Tilt needs the site on `https://` (phones only share motion sensors with secure pages). The live site is HTTPS, so it just works there. To try tilt on your Wi-Fi at home, use HTTPS mode:
+
+```bash
+npm run dev:https
+```
+
+It uses a self-signed certificate, so the laptop and each phone show a "not private" warning once: choose **Advanced → Proceed** (Chrome) or **Show Details → visit this website** (Safari).
+
+If phones can't connect, check that your laptop's firewall allows Node.js on port 5173. (In development the website forwards game traffic to the server, so phones only need that one port.)
+
+| Command              | What it does                                             |
+| -------------------- | -------------------------------------------------------- |
+| `npm run dev`        | Start the website and the game server                    |
+| `npm run dev:https`  | The same over HTTPS (needed for tilt controls on phones) |
+| `npm run dev:client` | Start only the website                                   |
+| `npm run dev:server` | Start only the game server                               |
+| `npm test`           | Run the physics, bot, power-up, server and online tests  |
+| `npm run build`      | Build the site into `client/dist`                        |
+| `npm start`          | Run the game server (production)                         |
+| `npm run lint`       | Check code with ESLint                                   |
+| `npm run format`     | Format code with Prettier                                |
 
 ### Demo mode
 
@@ -109,7 +123,8 @@ shared/            Pure game logic: no DOM, canvas or sockets (the server will r
   powerups.js      Power-up rules: spawning, collecting, Big paddle / Freeze / Turbo
   events.js        Socket event names and online timing, used by the browser and the server
 client/            React + Vite web app
-  src/game/        engine.js (loop), render.js (canvas), themes.js, input.js, audio.js
+  src/game/        engine.js (loop), render.js (canvas), themes.js, input.js, audio.js,
+                   tilt.js (phone tilt + flick), padMapping.js (phone input → table)
   src/net/         Socket connection, phone-controller host, online client (interpolation)
   src/screens/     Home, ModeSelect, Game, Settings, PadLobby (QR code),
                    Pad (the phone's touchpad), OnlineLobby (create / join a room)
