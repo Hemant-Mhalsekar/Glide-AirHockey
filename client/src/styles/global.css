@@ -727,13 +727,20 @@ input[type='range']:focus-visible,
     0 0 26px 8px rgba(255, 51, 71, 0.35);
 }
 
+.table-area {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
 .table-canvas {
   -webkit-touch-callout: none; /* no long-press menu on iPhone */
   -webkit-user-select: none;
   user-select: none;
-  flex: 1;
-  min-height: 0;
+  position: absolute;
+  inset: 0;
   width: 100%;
+  height: 100%;
   display: block;
   touch-action: none;
   cursor: none;
@@ -815,6 +822,242 @@ input[type='range']:focus-visible,
 
 .final-dash {
   color: var(--board-edge);
+}
+
+/* ---------- Benches beside the table ---------- */
+
+.bench {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px 16px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 3px solid var(--side);
+  background: rgba(3, 6, 14, 0.42);
+  color: var(--arena-text);
+  pointer-events: none; /* the mouse keeps steering the paddle over it */
+}
+
+.bench.bottom {
+  --side: var(--bottom);
+}
+
+.bench.top {
+  --side: var(--top);
+}
+
+/* .at-bottom / .at-top say which half of the table the bench sits by. */
+
+.bench-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* The player's paddle, seen from above. */
+.bench-paddle {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 8px solid var(--side);
+  background: rgba(0, 0, 0, 0.35);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--side) 45%, transparent);
+}
+
+.bench-who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.bench-name {
+  font-family: var(--display);
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--side);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bench-control {
+  margin-top: 3px;
+  font-size: 13px;
+  color: var(--arena-soft);
+}
+
+/* Goals so far: one slot per goal needed to win. */
+.tally {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+}
+
+.tally-slot {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1.5px dashed rgba(255, 255, 255, 0.16);
+}
+
+.tally-puck {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: var(--side);
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.3);
+}
+
+/* Shot speed, like the radar gun reading on an arena screen. */
+.radar {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.radar-label,
+.bench-stats dt {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--arena-soft);
+}
+
+.radar-reading {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.radar-value {
+  display: inline-block;
+  min-width: 2.6ch;
+  font-family: var(--display);
+  font-size: 46px;
+  font-weight: 800;
+  line-height: 0.95;
+  font-variant-numeric: tabular-nums;
+}
+
+.radar-unit {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--arena-soft);
+}
+
+.radar-meter {
+  position: relative;
+  height: 6px;
+  margin-top: 4px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.radar-fill {
+  position: absolute;
+  inset: 0;
+  border-radius: 3px;
+  background: var(--side);
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+}
+
+/* A tick at the fastest shot so far. */
+.radar-best {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--arena-text);
+}
+
+.bench-stats {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 12px;
+  margin: 0;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.bench-stats dd {
+  margin: 2px 0 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.bench-stats div:last-child {
+  text-align: right;
+}
+
+.bench-effect {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow: hidden;
+}
+
+.effect-name {
+  display: flex;
+  justify-content: space-between;
+  padding-top: 2px;
+  font-weight: 700;
+  color: #fde68a;
+}
+
+.effect-time {
+  font-weight: 600;
+  color: var(--arena-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.effect-note {
+  font-size: 13px;
+  color: var(--arena-soft);
+}
+
+.effect-bar {
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.effect-bar span {
+  display: block;
+  height: 100%;
+  background: #fde68a;
+  transform-origin: 0 50%;
+  transition: transform 1s linear;
+}
+
+.bench.compact {
+  gap: 12px;
+  padding: 12px;
+}
+
+.bench.compact .bench-name {
+  font-size: 21px;
+}
+
+.bench.compact .bench-paddle {
+  width: 26px;
+  height: 26px;
+  border-width: 6px;
+}
+
+.bench.compact .radar-value {
+  font-size: 34px;
+}
+
+.bench.compact .tally {
+  gap: 4px;
 }
 
 /* ---------- Lobbies (phones and online) ---------- */

@@ -389,8 +389,8 @@ export function render(
   theme = THEMES.neon,
 ) {
   const [bottomColor, topColor] = theme.players;
-  ctx.fillStyle = theme.background;
-  ctx.fillRect(0, 0, cssWidth, cssHeight);
+  // The page behind the canvas paints the arena (and its spotlight).
+  ctx.clearRect(0, 0, cssWidth, cssHeight);
 
   ctx.save();
   const shakeX = fx.shake > 0 ? (Math.random() - 0.5) * fx.shake : 0;

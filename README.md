@@ -2,7 +2,7 @@
 
 Air hockey in your browser. Built with React, HTML Canvas and plain JavaScript physics.
 
-The menus are a hockey rink seen from above; a match dims the lights and shows the table on its own, with the score on an arena scoreboard and a red goal lamp for each side.
+The menus are a hockey rink seen from above; a match dims the lights and shows the table on its own, with the score on an arena scoreboard and a red goal lamp for each side. On wide screens each player gets a bench beside their half of the table: goals so far, shot speed in km/h (scaled to a full-size 8-foot table), fastest shot, hits and any power-up running.
 
 <p align="center">
   <img src="docs/gameplay.gif" alt="Glide gameplay: the computer plays itself, ending in a goal" width="320">
@@ -140,7 +140,7 @@ client/            React + Vite web app
   src/screens/     Home, ModeSelect, Game, Settings, PadLobby (QR code),
                    Pad (the phone's touchpad), OnlineLobby (create / join a room)
   src/components/  ui.jsx (the rink behind the menus, the puck, icons, screen slide),
-                   SoundToggle
+                   SidePanel (a player's bench beside the table), SoundToggle
   src/styles/      global.css: colours, type and layout for every screen
   src/settings.js  Player settings saved in the browser
 server/            Node + Express + Socket.io
