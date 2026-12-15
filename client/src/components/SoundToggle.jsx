@@ -1,5 +1,6 @@
 import { unlock } from '../game/audio.js';
 import { updateSettings, useSettings } from '../settings.js';
+import { Icon } from './ui.jsx';
 
 export default function SoundToggle({ className = '' }) {
   const { sound } = useSettings();
@@ -15,7 +16,7 @@ export default function SoundToggle({ className = '' }) {
         updateSettings({ sound: !sound });
       }}
     >
-      {sound ? '🔊' : '🔇'}
+      <Icon name={sound ? 'soundOn' : 'soundOff'} size={20} />
     </button>
   );
 }

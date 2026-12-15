@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { getSettings } from '../settings.js';
+import { Screen } from '../components/ui.jsx';
 
 const ERRORS = {
   'not-found': 'No room with that code. Check it and try again.',
@@ -54,7 +55,7 @@ export default function OnlineLobby({ client, joinCode, onPlaying, onBack }) {
 
   if (info.connection === 'unreachable') {
     return (
-      <main className="menu">
+      <Screen>
         <h2 className="subtitle">Online</h2>
         <div className="notice" role="alert">
           <strong>Can&apos;t reach the game server.</strong>
@@ -66,7 +67,7 @@ export default function OnlineLobby({ client, joinCode, onPlaying, onBack }) {
         <button type="button" className="button ghost" onClick={onBack}>
           Back
         </button>
-      </main>
+      </Screen>
     );
   }
 
@@ -74,7 +75,7 @@ export default function OnlineLobby({ client, joinCode, onPlaying, onBack }) {
   if (!info.code) {
     const connecting = info.connection !== 'online';
     return (
-      <main className="menu">
+      <Screen>
         <h2 className="subtitle">Play online</h2>
         <p className="tagline">Play a friend on another phone or computer.</p>
         <div className="menu-buttons">
@@ -126,7 +127,7 @@ export default function OnlineLobby({ client, joinCode, onPlaying, onBack }) {
         <button type="button" className="button ghost" onClick={onBack}>
           Back
         </button>
-      </main>
+      </Screen>
     );
   }
 
@@ -143,38 +144,46 @@ export default function OnlineLobby({ client, joinCode, onPlaying, onBack }) {
         : 'Joined, not ready yet';
 
   return (
-    <main className="menu">
+    <Screen>
       <h2 className="subtitle">Room</h2>
-      <div className="qr-card">
-        <p className="room-code" aria-label="Room code">
-          {info.code}
-        </p>
-        <p className="tagline small">
-          Send your friend this link: <strong className="link-text">{link}</strong>
-        </p>
-        <p className="tagline small">
-          Power-ups: <strong>{info.lobby?.powerUps ? 'on' : 'off'}</strong>
-          {info.seat === 0 ? ' (change in Settings before creating a room)' : ' (the host chose)'}
-        </p>
-        <button type="button" className="button" onClick={share}>
-          {copied ? 'Link copied' : navigator.share ? 'Share link' : 'Copy link'}
-        </button>
-      </div>
+      <div className="lobby">
+        <div className="qr-card board">
+          <p className="room-code" aria-label="Room code">
+            {info.code}
+          </p>
+          <p className="tagline small">
+            Send your friend this link: <strong className="link-text">{link}</strong>
+          </p>
+          <p className="tagline small">
+            Power-ups: <strong>{info.lobby?.powerUps ? 'on' : 'off'}</strong>
+            {info.seat === 0 ? ' (change in Settings before creating a room)' : ' (the host chose)'}
+          </p>
+          <button type="button" className="button" onClick={share}>
+            {copied ? 'Link copied' : navigator.share ? 'Share link' : 'Copy link'}
+          </button>
+        </div>
 
-      <ul className="seat-list">
-        <li className={`seat ${info.seat === 0 ? 'bottom' : 'top'} joined`}>
-          <span className={`dot ${info.seat === 0 ? 'bottom' : 'top'}`} />
-          <span className="seat-name">You</span>
-          <span className="seat-state">{me?.ready ? 'Ready' : 'Not ready'}</span>
-        </li>
-        <li
-          className={`seat ${info.seat === 0 ? 'top' : 'bottom'} ${friend?.joined ? 'joined' : ''}`}
-        >
-          <span className={`dot ${info.seat === 0 ? 'top' : 'bottom'}`} />
-          <span className="seat-name">Friend</span>
-          <span className="seat-state">{friendState}</span>
-        </li>
-      </ul>
+        <ul className="seat-list board">
+          <li className={`seat ${info.seat === 0 ? 'bottom' : 'top'} joined`}>
+            <span
+              className={`seat-paddle ${info.seat === 0 ? 'bottom' : 'top'}`}
+              aria-hidden="true"
+            />
+            <span className="seat-name">You</span>
+            <span className="seat-state">{me?.ready ? 'Ready' : 'Not ready'}</span>
+          </li>
+          <li
+            className={`seat ${info.seat === 0 ? 'top' : 'bottom'} ${friend?.joined ? 'joined' : ''}`}
+          >
+            <span
+              className={`seat-paddle ${info.seat === 0 ? 'top' : 'bottom'}`}
+              aria-hidden="true"
+            />
+            <span className="seat-name">Friend</span>
+            <span className="seat-state">{friendState}</span>
+          </li>
+        </ul>
+      </div>
 
       <div className="menu-buttons">
         <button
@@ -189,6 +198,6 @@ export default function OnlineLobby({ client, joinCode, onPlaying, onBack }) {
           Leave room
         </button>
       </div>
-    </main>
+    </Screen>
   );
 }

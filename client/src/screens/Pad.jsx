@@ -7,6 +7,7 @@ import { connect } from '../net/socket.js';
 import { createPadLink } from '../net/directLink.js';
 import { getSettings, updateSettings } from '../settings.js';
 import { createTiltController, requestTiltPermission, isLandscape } from '../game/tilt.js';
+import { Rink, Screen } from '../components/ui.jsx';
 
 // Send input as soon as it happens, but not more than about once per screen refresh.
 const MIN_SEND_GAP_MS = 12;
@@ -282,56 +283,62 @@ export default function Pad({ code: initialCode }) {
 
   if (state === 'enter-code') {
     return (
-      <main className="menu">
-        <h2 className="subtitle">Join a game</h2>
-        <p className="tagline">Type the code shown on the big screen.</p>
-        <form
-          className="menu-buttons"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (typed.trim()) {
-              setCode(typed.trim().toUpperCase());
-              setState('connecting');
-            }
-          }}
-        >
-          <input
-            className="code-input"
-            value={typed}
-            onChange={(e) => setTyped(e.target.value.toUpperCase())}
-            maxLength={5}
-            autoCapitalize="characters"
-            autoComplete="off"
-            aria-label="Game code"
-            placeholder="ABCDE"
-          />
-          <button type="submit" className="button primary">
-            Join
-          </button>
-        </form>
-      </main>
+      <>
+        <Rink />
+        <Screen>
+          <h2 className="subtitle">Join a game</h2>
+          <p className="tagline">Type the code shown on the big screen.</p>
+          <form
+            className="menu-buttons"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (typed.trim()) {
+                setCode(typed.trim().toUpperCase());
+                setState('connecting');
+              }
+            }}
+          >
+            <input
+              className="code-input"
+              value={typed}
+              onChange={(e) => setTyped(e.target.value.toUpperCase())}
+              maxLength={5}
+              autoCapitalize="characters"
+              autoComplete="off"
+              aria-label="Game code"
+              placeholder="ABCDE"
+            />
+            <button type="submit" className="button primary">
+              Join
+            </button>
+          </form>
+        </Screen>
+      </>
     );
   }
 
   if (state !== 'ready' || seat === null) {
     return (
-      <main className="menu">
-        <h2 className="subtitle">{state === 'connecting' ? 'Glide' : 'Not connected'}</h2>
-        <p className="tagline">{MESSAGES[state] ?? MESSAGES.connecting}</p>
-        {state !== 'connecting' && (
-          <button
-            type="button"
-            className="button"
-            onClick={() => {
-              setTyped('');
-              setCode('');
-              setState('enter-code');
-            }}
-          >
-            Enter a code
-          </button>
-        )}
-      </main>
+      <>
+        <Rink />
+        <Screen>
+          <h2 className="subtitle">{state === 'connecting' ? 'Connecting' : 'Not connected'}</h2>
+          <p className="tagline">{MESSAGES[state] ?? MESSAGES.connecting}</p>
+          {state !== 'connecting' && (
+            <button
+              type="button"
+              className="button"
+              onClick={() => {
+                setTyped('');
+                setCode('');
+                setState('enter-code');
+              }}
+            >
+              Enter a code
+            </button>
+          )}
+        </Screen>
+      </>
     );
   }
 
@@ -415,7 +422,7 @@ export default function Pad({ code: initialCode }) {
 
         {banner && <span className="pad-banner">{banner}</span>}
         <span className={`pad-link ${link}`} aria-live="polite">
-          {link === 'direct' ? '⚡ Direct' : link === 'connecting' ? 'Linking…' : 'Via server'}
+          {link === 'direct' ? 'Direct link' : link === 'connecting' ? 'Linking…' : 'Via server'}
         </span>
       </div>
       {tiltOn && (

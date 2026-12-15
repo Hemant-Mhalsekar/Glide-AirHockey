@@ -1,6 +1,8 @@
 # Glide
 
-Neon air hockey in your browser. Built with React, HTML Canvas and plain JavaScript physics.
+Air hockey in your browser. Built with React, HTML Canvas and plain JavaScript physics.
+
+The menus are a hockey rink seen from above; a match dims the lights and shows the table on its own, with the score on an arena scoreboard and a red goal lamp for each side.
 
 <p align="center">
   <img src="docs/gameplay.gif" alt="Glide gameplay: the computer plays itself, ending in a goal" width="320">
@@ -94,7 +96,7 @@ npm run dev:https
 
 It uses a self-signed certificate, so the laptop and each phone show a "not private" warning once: choose **Advanced → Proceed** (Chrome) or **Show Details → visit this website** (Safari).
 
-**Smooth controls.** Phones connect straight to the big screen over your Wi-Fi when they can (WebRTC, shown as "⚡ Direct" on the phone), and fall back to the game server if not. The big screen replays each phone's movement a few milliseconds behind, blending between samples, so choppy Wi-Fi doesn't make the paddle stutter. **Settings → Phone controller feel** trades smoothness for speed (Smoothest / Balanced / Fastest).
+**Smooth controls.** Phones connect straight to the big screen over your Wi-Fi when they can (WebRTC, shown as "Direct link" on the phone), and fall back to the game server if not. The big screen replays each phone's movement a few milliseconds behind, blending between samples, so choppy Wi-Fi doesn't make the paddle stutter. **Settings → Phone controller feel** trades smoothness for speed (Smoothest / Balanced / Fastest).
 
 If phones can't connect, check that your laptop's firewall allows Node.js on port 5173. (In development the website forwards game traffic to the server, so phones only need that one port.)
 
@@ -137,6 +139,9 @@ client/            React + Vite web app
                    inputBuffer.js (smooths phone input timing), directLink.js (phone ↔ screen WebRTC)
   src/screens/     Home, ModeSelect, Game, Settings, PadLobby (QR code),
                    Pad (the phone's touchpad), OnlineLobby (create / join a room)
+  src/components/  ui.jsx (the rink behind the menus, the puck, icons, screen slide),
+                   SoundToggle
+  src/styles/      global.css: colours, type and layout for every screen
   src/settings.js  Player settings saved in the browser
 server/            Node + Express + Socket.io
   rooms.js         Phone-controller rooms (input relay only)
@@ -144,6 +149,8 @@ server/            Node + Express + Socket.io
 tests/             Vitest tests for shared/ and server/
 docs/              README screenshots and gameplay GIF
 ```
+
+Look and feel: [Motion](https://motion.dev) animates the menus (screen slides, the puck marker, the scoreboard and goal lamp), and respects the system's reduce-motion setting. Type is Big Shoulders Display and Barlow, bundled with the app through Fontsource, so nothing loads from Google Fonts.
 
 How a frame works: `input.js` turns mouse, keys and touches into paddle targets → `game.js` and `physics.js` step the state at a fixed 120 Hz → `render.js` draws it. React only shows menus and the score.
 

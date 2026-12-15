@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
+import { motion } from 'motion/react';
 import { padLink } from '../net/socket.js';
+import { Screen } from '../components/ui.jsx';
 
 const SEATS = [
   { name: 'Player 1', className: 'bottom', fallback: 'Mouse, until a phone joins' },
@@ -26,7 +28,7 @@ export default function PadLobby({ padHost, onStart, onBack }) {
         type: 'svg',
         margin: 1,
         errorCorrectionLevel: 'M',
-        color: { dark: '#070b18', light: '#ffffff' },
+        color: { dark: '#0e1a2b', light: '#ffffff' },
       });
       if (!cancelled) {
         setLink(url);
@@ -41,8 +43,8 @@ export default function PadLobby({ padHost, onStart, onBack }) {
   const phones = info.seats.filter((s) => s.taken).length;
 
   return (
-    <main className="menu">
-      <h2 className="subtitle">Phone controllers</h2>
+    <Screen>
+      <h2 className="subtitle">Phones as paddles</h2>
 
       {info.status === 'error' && (
         <div className="notice" role="alert">
@@ -56,7 +58,7 @@ export default function PadLobby({ padHost, onStart, onBack }) {
 
       {info.status !== 'error' && (
         <div className="lobby">
-          <div className="qr-card">
+          <div className="qr-card board">
             {qr ? (
               <div
                 className="qr"
@@ -74,22 +76,31 @@ export default function PadLobby({ padHost, onStart, onBack }) {
               Scan with your phone camera
               {link && (
                 <>
-                  , or open <strong className="link-text">{link}</strong>
+                  , or open
+                  <br />
+                  <strong className="link-text">{link}</strong>
                 </>
               )}
             </p>
           </div>
 
-          <ul className="seat-list">
+          <ul className="seat-list board">
             {SEATS.map((s, i) => {
               const seat = info.seats[i];
               const state = !seat?.taken ? 'waiting' : seat.connected ? 'joined' : 'dropped';
               return (
                 <li key={s.name} className={`seat ${s.className} ${state}`}>
-                  <span className={`dot ${s.className}`} />
+                  <motion.span
+                    key={state}
+                    className={`seat-paddle ${s.className}`}
+                    aria-hidden="true"
+                    initial={state === 'joined' ? { scale: 0.4 } : false}
+                    animate={{ scale: 1 }}
+                    transition={{ type: 'spring', stiffness: 600, damping: 18 }}
+                  />
                   <span className="seat-name">{s.name}</span>
                   <span className="seat-state">
-                    {state === 'joined' && '📱 Phone connected'}
+                    {state === 'joined' && 'Phone connected'}
                     {state === 'dropped' && 'Phone disconnected — rescan to rejoin'}
                     {state === 'waiting' && s.fallback}
                   </span>
@@ -113,6 +124,6 @@ export default function PadLobby({ padHost, onStart, onBack }) {
           Back
         </button>
       </div>
-    </main>
+    </Screen>
   );
 }

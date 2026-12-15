@@ -10,7 +10,10 @@
     "dev:https": "vite --mode https"
   },
   "dependencies": {
+    "@fontsource-variable/big-shoulders-display": "^5.3.1",
+    "@fontsource/barlow": "^5.3.1",
     "@glide/shared": "*",
+    "motion": "^15.0.3",
     "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
