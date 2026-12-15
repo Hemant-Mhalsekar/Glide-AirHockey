@@ -33,7 +33,7 @@ export default function SidePanel({
   const last = stats.last;
   return (
     <motion.aside
-      className={`bench at-${side} ${seatClass} ${compact ? 'compact' : ''}`}
+      className={`bench ${seatClass} ${compact ? 'compact' : ''}`}
       style={style}
       aria-label={`${name}: ${score} goals, ${stats.hits} hits`}
       initial={{ opacity: 0, x: side === 'bottom' ? -16 : 16 }}

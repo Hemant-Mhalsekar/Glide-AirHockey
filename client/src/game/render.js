@@ -6,8 +6,6 @@ import { POWER_UPS, ITEM_RADIUS, paddleRadius, hasEffect } from '@glide/shared/p
 
 import { THEMES } from './themes.js';
 
-export { THEMES };
-
 const GOAL_LEFT = (TABLE.width - GOAL_WIDTH) / 2;
 const GOAL_RIGHT = (TABLE.width + GOAL_WIDTH) / 2;
 
@@ -237,7 +235,7 @@ function blit(ctx, sprite, x, y, scale = 1) {
   ctx.drawImage(sprite.canvas, x - w, y - h, w * 2, h * 2);
 }
 
-export const POWER_UP_COLORS = {
+const POWER_UP_COLORS = {
   big: '#facc15',
   freeze: '#7dd3fc',
   turbo: '#fb923c',

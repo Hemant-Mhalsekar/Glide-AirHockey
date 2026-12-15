@@ -6,8 +6,8 @@ import { io } from 'socket.io-client';
  * Development: the page's own address; Vite forwards game traffic to the server on
  * port 3001 (see vite.config.js), which also works over HTTPS and from phones.
  */
-export function serverUrl() {
-  const fromEnv = import.meta.env.SERVER_URL || import.meta.env.VITE_SERVER_URL;
+function serverUrl() {
+  const fromEnv = import.meta.env.SERVER_URL;
   if (fromEnv) return fromEnv.replace(/\/$/, '');
   return window.location.origin;
 }

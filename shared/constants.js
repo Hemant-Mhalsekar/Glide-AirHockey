@@ -8,7 +8,7 @@ export const GOAL_WIDTH = 140;
 export const PUCK_RADIUS = 15;
 export const PADDLE_RADIUS = 28;
 
-export const PHYSICS_HZ = 120; // physics steps per second
+const PHYSICS_HZ = 120; // physics steps per second
 export const STEP = 1 / PHYSICS_HZ;
 
 export const MAX_PUCK_SPEED = 1500; // units per second

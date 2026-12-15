@@ -2,7 +2,7 @@
 
 import { TABLE, PLAYER } from '@glide/shared/constants.js';
 
-export const LUNGE_DISTANCE = 110; // table units toward the centre line during a flick
+const LUNGE_DISTANCE = 110; // table units toward the centre line during a flick
 export const LUNGE_MS = 200; // how long a flick lunge lasts
 
 /**

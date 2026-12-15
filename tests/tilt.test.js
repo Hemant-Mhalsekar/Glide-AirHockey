@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
   tiltToPad,
-  smooth,
   createOneEuro,
   jolt,
   createFlickDetector,
@@ -36,12 +35,6 @@ describe('tilt to pad position', () => {
   it('works from any comfortable holding angle (calibrated neutral)', () => {
     const flatish = { beta: 15, gamma: -5 };
     expect(tiltToPad(flatish, flatish)).toEqual({ x: 0.5, y: 0.5 });
-  });
-
-  it('smooths shaky input', () => {
-    const s = smooth({ x: 0, y: 0 }, { x: 1, y: 1 }, 0.25);
-    expect(s).toEqual({ x: 0.25, y: 0.25 });
-    expect(smooth(null, { x: 0.3, y: 0.7 })).toEqual({ x: 0.3, y: 0.7 });
   });
 });
 

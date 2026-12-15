@@ -1,17 +1,9 @@
 // Small synthesized sounds with the Web Audio API, so no sound files are needed.
 // Browsers block audio until the first click or tap, so call unlock() from a button.
 
-import { getSettings, updateSettings } from '../settings.js';
+import { getSettings } from '../settings.js';
 
 let ctx = null;
-
-export function isMuted() {
-  return !getSettings().sound;
-}
-
-export function setMuted(value) {
-  updateSettings({ sound: !value });
-}
 
 export function unlock() {
   if (!ctx) {

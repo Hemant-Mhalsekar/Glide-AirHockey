@@ -29,7 +29,7 @@ function startPaddle(player) {
 }
 
 /** Where the puck waits when this player serves: in front of them, in their half. */
-export function servePosition(player) {
+function servePosition(player) {
   const y = player === PLAYER.BOTTOM ? TABLE.height * 0.68 : TABLE.height * 0.32;
   return { x: TABLE.width / 2, y };
 }

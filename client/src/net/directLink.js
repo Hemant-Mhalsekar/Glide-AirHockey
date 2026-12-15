@@ -15,7 +15,7 @@ const RTC_CONFIG = {
 };
 const CHANNEL_OPTIONS = { ordered: false, maxRetransmits: 0 };
 
-export function directLinkSupported() {
+function directLinkSupported() {
   if (typeof window === 'undefined' || typeof window.RTCPeerConnection !== 'function') return false;
   // ?relay in the address: always go through the server (for comparing the two routes).
   return !new URLSearchParams(window.location.search).has('relay');
