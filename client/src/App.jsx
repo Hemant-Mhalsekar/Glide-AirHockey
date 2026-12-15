@@ -8,6 +8,8 @@ import OnlineLobby from './screens/OnlineLobby.jsx';
 import Settings from './screens/Settings.jsx';
 import { createPadHost } from './net/padHost.js';
 import { createOnlineClient } from './net/onlineClient.js';
+import { AnimatePresence, MotionConfig } from 'motion/react';
+import { Rink } from './components/ui.jsx';
 
 // Phones open /pad/CODE (from the QR code) and only ever see the touchpad.
 const padMatch = window.location.pathname.match(/^\/pad\/?([A-Za-z0-9]*)/);
@@ -18,8 +20,12 @@ const demo = new URLSearchParams(window.location.search).has('demo');
 
 // A tiny screen router: React only handles menus; the match is a canvas.
 export default function App() {
-  if (padMatch) return <Pad code={padMatch[1]} />;
-  return <BigScreen />;
+  // reducedMotion="user": every Motion animation respects the system setting.
+  return (
+    <MotionConfig reducedMotion="user">
+      {padMatch ? <Pad code={padMatch[1]} /> : <BigScreen />}
+    </MotionConfig>
+  );
 }
 
 function BigScreen() {
@@ -61,8 +67,9 @@ function BigScreen() {
   const toOnlineGame = useCallback(() => setScreen('game'), []);
   const toOnlineLobby = useCallback(() => setScreen('online'), []);
 
+  let content;
   if (screen === 'mode') {
-    return (
+    content = (
       <ModeSelect
         onBack={() => setScreen('home')}
         onPick={(choice) => {
@@ -83,14 +90,10 @@ function BigScreen() {
         }}
       />
     );
-  }
-
-  if (screen === 'lobby' && padHost) {
-    return <PadLobby padHost={padHost} onStart={() => setScreen('game')} onBack={goHome} />;
-  }
-
-  if (screen === 'online' && onlineClient) {
-    return (
+  } else if (screen === 'lobby' && padHost) {
+    content = <PadLobby padHost={padHost} onStart={() => setScreen('game')} onBack={goHome} />;
+  } else if (screen === 'online' && onlineClient) {
+    content = (
       <OnlineLobby
         client={onlineClient}
         joinCode={joinCode}
@@ -98,10 +101,8 @@ function BigScreen() {
         onBack={goHome}
       />
     );
-  }
-
-  if (screen === 'game') {
-    return (
+  } else if (screen === 'game') {
+    content = (
       <Game
         mode={setup.mode}
         difficulty={setup.difficulty}
@@ -111,9 +112,23 @@ function BigScreen() {
         onLobby={toOnlineLobby}
       />
     );
+  } else if (screen === 'settings') {
+    content = <Settings onBack={() => setScreen('home')} />;
+  } else {
+    content = <Home onPlay={() => setScreen('mode')} onSettings={() => setScreen('settings')} />;
   }
 
-  if (screen === 'settings') return <Settings onBack={() => setScreen('home')} />;
-
-  return <Home onPlay={() => setScreen('mode')} onSettings={() => setScreen('settings')} />;
+  // The rink stays put under every menu while the screens slide over it;
+  // a match turns the lights down and shows only the table.
+  const inGame = screen === 'game';
+  return (
+    <>
+      {!inGame && <Rink />}
+      <AnimatePresence mode="wait">
+        <div key={screen} className="screen-slot">
+          {content}
+        </div>
+      </AnimatePresence>
+    </>
+  );
 }

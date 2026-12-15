@@ -1,60 +1,130 @@
 import { useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { unlock } from '../game/audio.js';
 import { WIN_SCORE } from '@glide/shared/constants.js';
 import SoundToggle from '../components/SoundToggle.jsx';
+import { PuckMark, Screen } from '../components/ui.jsx';
+
+// The puck slides in and lands on the "i" once per visit, not every time you
+// come back to this screen.
+let introPlayed = false;
+
+// Ice friction: fast at first, then a long slow stop.
+const SLIDE = [0.12, 0.75, 0.18, 1];
 
 export default function Home({ onPlay, onSettings }) {
   const [showHelp, setShowHelp] = useState(false);
+  const reduce = useReducedMotion();
+  const [intro] = useState(() => {
+    const play = !introPlayed && !reduce;
+    introPlayed = true;
+    return play;
+  });
+
+  // After the puck lands, the rest of the screen comes up.
+  const after = (delay) =>
+    intro
+      ? {
+          initial: { opacity: 0, y: 8 },
+          animate: { opacity: 1, y: 0 },
+          transition: { delay, duration: 0.35, ease: 'easeOut' },
+        }
+      : {};
 
   return (
-    <main className="menu">
+    <Screen className="home">
       <SoundToggle className="corner" />
-      <div className="logo" aria-hidden="true">
-        <span className="logo-ring" />
-      </div>
-      <h1 className="title">GLIDE</h1>
-      <p className="tagline">Neon air hockey in your browser</p>
 
-      <div className="menu-buttons">
-        <button
-          type="button"
-          className="button primary"
-          onClick={() => {
-            unlock(); // browsers allow sound only after a click
-            onPlay();
-          }}
+      <h1 className="wordmark" aria-label="Glide">
+        <span aria-hidden="true">gl</span>
+        <motion.span
+          className="wm-i"
+          aria-hidden="true"
+          // The stem dips a little when the puck lands on it.
+          initial={intro ? { scaleY: 1 } : false}
+          animate={intro ? { scaleY: [1, 1, 0.9, 1] } : undefined}
+          transition={{ duration: 1.25, times: [0, 0.78, 0.86, 1] }}
         >
-          Play
-        </button>
-        <button type="button" className="button" onClick={() => setShowHelp((s) => !s)}>
-          {showHelp ? 'Hide how to play' : 'How to play'}
-        </button>
-        <button type="button" className="button ghost" onClick={onSettings}>
-          Settings
-        </button>
-      </div>
+          ı
+          <motion.span
+            className="wm-puck"
+            initial={intro ? { x: '-55vw', y: '0.12em', rotate: -720 } : false}
+            animate={{ x: 0, y: 0, rotate: 0 }}
+            transition={{ duration: 1, ease: SLIDE }}
+          >
+            <PuckMark />
+          </motion.span>
+        </motion.span>
+        <span aria-hidden="true">de</span>
+      </h1>
 
-      {showHelp && (
-        <section className="help" aria-label="How to play">
-          <p>
-            First to <strong>{WIN_SCORE}</strong> goals wins. Keep your paddle in your own half.
-          </p>
-          <ul>
-            <li>
-              <span className="dot bottom" /> <strong>Player 1</strong> (bottom): mouse
-            </li>
-            <li>
-              <span className="dot top" /> <strong>Player 2</strong> (top): arrow keys, or the
-              computer in Vs computer mode
-            </li>
-            <li>On a phone or tablet: drag a finger in your own half</li>
-            <li>
-              Pause: <kbd>Esc</kbd> or <kbd>P</kbd>
-            </li>
-            <li>A slow puck stuck in one half for 5 seconds goes to the other player</li>
-          </ul>
-        </section>
-      )}
-    </main>
+      <div className="home-below">
+        <motion.p className="lede" {...after(0.85)}>
+          Air hockey for two. Share one screen, use your phones as paddles, or play a friend online.
+        </motion.p>
+
+        <motion.div className="home-actions" {...after(0.95)}>
+          <button
+            type="button"
+            className="button primary big"
+            onClick={() => {
+              unlock(); // browsers allow sound only after a click
+              onPlay();
+            }}
+          >
+            Play
+          </button>
+          <div className="quiet-row">
+            <button
+              type="button"
+              className="button ghost"
+              aria-expanded={showHelp}
+              onClick={() => setShowHelp((s) => !s)}
+            >
+              How to play
+            </button>
+            <button type="button" className="button ghost" onClick={onSettings}>
+              Settings
+            </button>
+          </div>
+        </motion.div>
+
+        <AnimatePresence initial={false}>
+          {showHelp && (
+            <motion.section
+              className="help board"
+              aria-label="How to play"
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={{ duration: 0.22, ease: 'easeOut' }}
+            >
+              <div className="help-inner">
+                <p>
+                  First to <strong>{WIN_SCORE}</strong> goals wins. Keep your paddle in your own
+                  half.
+                </p>
+                <dl>
+                  <dt>
+                    <span className="dot bottom" /> Player 1
+                  </dt>
+                  <dd>Bottom of the table. Mouse, or drag a finger.</dd>
+                  <dt>
+                    <span className="dot top" /> Player 2
+                  </dt>
+                  <dd>Top. Arrow keys, or the computer in Vs computer.</dd>
+                  <dt>Pause</dt>
+                  <dd>
+                    <kbd>Esc</kbd> or <kbd>P</kbd>
+                  </dd>
+                  <dt>Stalling</dt>
+                  <dd>A slow puck left in one half for 5 seconds goes to the other player.</dd>
+                </dl>
+              </div>
+            </motion.section>
+          )}
+        </AnimatePresence>
+      </div>
+    </Screen>
   );
 }

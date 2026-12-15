@@ -3,6 +3,7 @@ import { WIN_SCORE } from '@glide/shared/constants.js';
 import { playHit, unlock } from '../game/audio.js';
 import { THEMES, THEME_IDS } from '../game/themes.js';
 import { resetSettings, updateSettings, useSettings } from '../settings.js';
+import { Screen } from '../components/ui.jsx';
 
 function Toggle({ id, label, hint, checked, onChange }) {
   return (
@@ -27,10 +28,10 @@ export default function Settings({ onBack }) {
   const s = useSettings();
 
   return (
-    <main className="menu">
+    <Screen>
       <h2 className="subtitle">Settings</h2>
 
-      <section className="settings-group" aria-labelledby="sound-heading">
+      <section className="settings-group board" aria-labelledby="sound-heading">
         <h3 id="sound-heading">Sound</h3>
         <Toggle
           id="sound"
@@ -65,7 +66,7 @@ export default function Settings({ onBack }) {
         </div>
       </section>
 
-      <section className="settings-group" aria-labelledby="look-heading">
+      <section className="settings-group board" aria-labelledby="look-heading">
         <h3 id="look-heading">Look</h3>
         <div className="theme-grid" role="radiogroup" aria-label="Table theme">
           {THEME_IDS.map((id) => {
@@ -117,7 +118,7 @@ export default function Settings({ onBack }) {
         />
       </section>
 
-      <section className="settings-group" aria-labelledby="play-heading">
+      <section className="settings-group board" aria-labelledby="play-heading">
         <h3 id="play-heading">Play</h3>
         <div className="setting wide">
           <span className="setting-label" id="difficulty-label">
@@ -181,7 +182,7 @@ export default function Settings({ onBack }) {
         />
       </section>
 
-      <section className="settings-group" aria-labelledby="controls-heading">
+      <section className="settings-group board" aria-labelledby="controls-heading">
         <h3 id="controls-heading">Controls</h3>
         <table className="controls-table">
           <thead>
@@ -227,6 +228,6 @@ export default function Settings({ onBack }) {
           Reset to defaults
         </button>
       </div>
-    </main>
+    </Screen>
   );
 }

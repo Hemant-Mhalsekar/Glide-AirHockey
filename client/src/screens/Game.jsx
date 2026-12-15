@@ -2,9 +2,79 @@ import { useEffect, useRef, useState } from 'react';
 import { createEngine } from '../game/engine.js';
 import { STATUS } from '@glide/shared/game.js';
 import { DIFFICULTIES } from '@glide/shared/bot.js';
+import { AnimatePresence, motion } from 'motion/react';
+import { WIN_SCORE } from '@glide/shared/constants.js';
 import SoundToggle from '../components/SoundToggle.jsx';
+import { Icon } from '../components/ui.jsx';
+import { THEMES } from '../game/themes.js';
+import { useSettings } from '../settings.js';
 
 const SEAT_CLASS = ['bottom', 'top'];
+
+// One side of the scoreboard. The number flips over when it changes, and the
+// red goal lamp above it spins up when that side scores.
+function ScoreSide({ seat, tag, label, value, align }) {
+  const [lamp, setLamp] = useState(0);
+  const prev = useRef(value);
+  useEffect(() => {
+    if (value > prev.current) setLamp((n) => n + 1);
+    prev.current = value;
+  }, [value]);
+
+  return (
+    <div className={`sb-side ${SEAT_CLASS[seat]} ${align}`} aria-label={`${label}: ${value}`}>
+      <span className="sb-lamp" aria-hidden="true">
+        {lamp > 0 && (
+          <motion.span
+            key={lamp}
+            className="sb-lamp-on"
+            initial={{ opacity: 1 }}
+            animate={{ opacity: [1, 0.3, 1, 0.3, 1, 0.3, 1, 0] }}
+            transition={{ duration: 1.8, ease: 'linear' }}
+          />
+        )}
+      </span>
+      <span className="sb-tag">{tag}</span>
+      <span className="sb-digits">
+        <AnimatePresence initial={false} mode="popLayout">
+          <motion.span
+            key={value}
+            className="sb-digit"
+            initial={{ y: '-80%', opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: '80%', opacity: 0 }}
+            transition={{ type: 'spring', stiffness: 480, damping: 32 }}
+          >
+            {value}
+          </motion.span>
+        </AnimatePresence>
+      </span>
+    </div>
+  );
+}
+
+// Pause, game-over and connection panels drop onto the table.
+function Overlay({ children }) {
+  return (
+    <motion.div
+      className="overlay"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.18 }}
+    >
+      <motion.div
+        className="panel board"
+        role="dialog"
+        aria-modal="true"
+        initial={{ opacity: 0, y: 14, scale: 0.97 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+      >
+        {children}
+      </motion.div>
+    </motion.div>
+  );
+}
 
 export default function Game({
   mode = 'local',
@@ -21,21 +91,22 @@ export default function Game({
 
   // Names and HUD tags per seat. Online, "you" can be either seat.
   let names = ['Player 1', 'Player 2'];
-  let tags = ['P1', topIsCpu ? 'P2 · CPU' : 'P2'];
+  let tags = ['Player 1', topIsCpu ? 'Computer' : 'Player 2'];
   if (vsBot) {
     names = ['You', 'Computer'];
-    tags = ['YOU', `CPU · ${DIFFICULTIES[difficulty].label}`];
+    tags = ['You', `${DIFFICULTIES[difficulty].label} computer`];
   } else if (mode === 'demo') {
     names = ['Computer (Medium)', 'Computer (Hard)'];
-    tags = ['CPU · Medium', 'CPU · Hard'];
+    tags = ['Medium computer', 'Hard computer'];
   } else if (online) {
     names = mySeat === 0 ? ['You', 'Your friend'] : ['Your friend', 'You'];
-    tags = mySeat === 0 ? ['YOU', 'FRIEND'] : ['FRIEND', 'YOU'];
+    tags = mySeat === 0 ? ['You', 'Friend'] : ['Friend', 'You'];
   }
   // The HUD shows "you" on the left: online Player 2 sees the table turned round.
   const leftSeat = online ? mySeat : 0;
   const rightSeat = 1 - leftSeat;
 
+  const { theme } = useSettings();
   const canvasRef = useRef(null);
   const engineRef = useRef(null);
   const [score, setScore] = useState([0, 0]);
@@ -146,122 +217,131 @@ export default function Game({
   }
 
   return (
-    <div className="game">
+    <motion.div
+      className="game"
+      style={{ background: THEMES[theme]?.background ?? THEMES.neon.background }}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.35 }}
+    >
       <header className="hud">
-        <div
-          className={`hud-score ${SEAT_CLASS[leftSeat]}`}
-          aria-label={`${names[leftSeat]} score`}
+        <button
+          type="button"
+          className="icon-button dark"
+          aria-label={online ? 'Leave match' : 'Pause'}
+          title={online ? 'Leave match' : 'Pause (Esc)'}
+          onClick={() => (online ? setLeaving(true) : engineRef.current.pause())}
         >
-          <span className="hud-name">{tags[leftSeat]}</span>
-          {score[leftSeat]}
+          <Icon name={online ? 'close' : 'pause'} size={20} />
+        </button>
+
+        <div className="scoreboard">
+          <ScoreSide
+            seat={leftSeat}
+            tag={tags[leftSeat]}
+            label={names[leftSeat]}
+            value={score[leftSeat]}
+            align="left"
+          />
+          <span className="sb-mid" title={`First to ${WIN_SCORE} wins`}>
+            to {WIN_SCORE}
+          </span>
+          <ScoreSide
+            seat={rightSeat}
+            tag={tags[rightSeat]}
+            label={names[rightSeat]}
+            value={score[rightSeat]}
+            align="right"
+          />
         </div>
-        <div className="hud-actions">
-          <button
-            type="button"
-            className="icon-button"
-            aria-label={online ? 'Leave match' : 'Pause'}
-            onClick={() => (online ? setLeaving(true) : engineRef.current.pause())}
-          >
-            {online ? '✕' : '❚❚'}
-          </button>
-          <SoundToggle />
-        </div>
-        <div
-          className={`hud-score right ${SEAT_CLASS[rightSeat]}`}
-          aria-label={`${names[rightSeat]} score`}
-        >
-          {score[rightSeat]}
-          <span className="hud-name">{tags[rightSeat]}</span>
-        </div>
+
+        <SoundToggle className="dark" />
       </header>
 
       <canvas ref={canvasRef} className="table-canvas" />
 
       {/* Local and phone modes: the pause menu. */}
       {!online && status === STATUS.PAUSED && (
-        <div className="overlay">
-          <div className="panel">
-            <h2>Paused</h2>
-            {dropped.map((seat) => (
-              <p key={seat} className="notice small" role="alert">
-                Player {seat + 1}&apos;s phone disconnected. Open the same link on that phone to
-                rejoin, then press Resume.
-              </p>
-            ))}
-            <button
-              type="button"
-              className="button primary"
-              onClick={() => engineRef.current.resume()}
-            >
-              Resume
-            </button>
-            <button type="button" className="button" onClick={rematch}>
-              Restart
-            </button>
-            <button type="button" className="button ghost" onClick={onMenu}>
-              Menu
-            </button>
-          </div>
-        </div>
+        <Overlay>
+          <h2>Paused</h2>
+          {dropped.map((seat) => (
+            <p key={seat} className="notice small" role="alert">
+              Player {seat + 1}&apos;s phone disconnected. Open the same link on that phone to
+              rejoin, then press Resume.
+            </p>
+          ))}
+          <button
+            type="button"
+            className="button primary"
+            onClick={() => engineRef.current.resume()}
+          >
+            Resume
+          </button>
+          <button type="button" className="button" onClick={rematch}>
+            Restart
+          </button>
+          <button type="button" className="button ghost" onClick={onMenu}>
+            Menu
+          </button>
+        </Overlay>
       )}
 
       {/* Online: connection trouble. */}
       {online && status !== STATUS.OVER && (iAmOffline || friendDropped) && (
-        <div className="overlay">
-          <div className="panel">
-            <h2>{iAmOffline ? 'Reconnecting…' : 'Friend disconnected'}</h2>
-            <p className="tagline small">
-              {iAmOffline
-                ? 'Check your internet connection. The match continues when you are back.'
-                : `Waiting for your friend to come back. If they're not back in ${graceLeft} s, you win.`}
-            </p>
-            <button type="button" className="button ghost" onClick={onMenu}>
-              Leave match
-            </button>
-          </div>
-        </div>
+        <Overlay>
+          <h2>{iAmOffline ? 'Reconnecting…' : 'Friend disconnected'}</h2>
+          <p className="tagline small">
+            {iAmOffline
+              ? 'Check your internet connection. The match continues when you are back.'
+              : `Waiting for your friend to come back. If they're not back in ${graceLeft} s, you win.`}
+          </p>
+          <button type="button" className="button ghost" onClick={onMenu}>
+            Leave match
+          </button>
+        </Overlay>
       )}
 
       {/* Online: leave the match? (the game keeps running for both players) */}
       {online && leaving && status !== STATUS.OVER && (
-        <div className="overlay">
-          <div className="panel">
-            <h2>Leave the match?</h2>
-            <p className="tagline small">The game keeps running while this is open.</p>
-            <button type="button" className="button primary" onClick={() => setLeaving(false)}>
-              Keep playing
-            </button>
-            <button type="button" className="button ghost" onClick={onMenu}>
-              Leave
-            </button>
-          </div>
-        </div>
+        <Overlay>
+          <h2>Leave the match?</h2>
+          <p className="tagline small">The game keeps running while this is open.</p>
+          <button type="button" className="button primary" onClick={() => setLeaving(false)}>
+            Keep playing
+          </button>
+          <button type="button" className="button ghost" onClick={onMenu}>
+            Leave
+          </button>
+        </Overlay>
       )}
 
       {status === STATUS.OVER && winner !== null && (
-        <div className="overlay">
-          <div className="panel">
-            <p className={`winner ${SEAT_CLASS[winner]}`}>{winnerText()}</p>
-            <p className="final-score">
-              {score[leftSeat]} – {score[rightSeat]}
-            </p>
-            {online && friendVotedRematch && !iVotedRematch && (
-              <p className="tagline small">Your friend wants a rematch!</p>
-            )}
-            <button
-              type="button"
-              className="button primary"
-              onClick={rematch}
-              disabled={online && (iVotedRematch || friendDropped)}
-            >
-              {online && iVotedRematch ? 'Waiting for your friend…' : 'Rematch'}
-            </button>
-            <button type="button" className="button ghost" onClick={onMenu}>
-              Menu
-            </button>
-          </div>
-        </div>
+        <Overlay>
+          <p className={`winner ${SEAT_CLASS[winner]}`}>{winnerText()}</p>
+          <p
+            className="final-score"
+            aria-label={`Final score ${score[leftSeat]} to ${score[rightSeat]}`}
+          >
+            <span className={SEAT_CLASS[leftSeat]}>{score[leftSeat]}</span>
+            <span className="final-dash">–</span>
+            <span className={SEAT_CLASS[rightSeat]}>{score[rightSeat]}</span>
+          </p>
+          {online && friendVotedRematch && !iVotedRematch && (
+            <p className="tagline small">Your friend wants a rematch!</p>
+          )}
+          <button
+            type="button"
+            className="button primary"
+            onClick={rematch}
+            disabled={online && (iVotedRematch || friendDropped)}
+          >
+            {online && iVotedRematch ? 'Waiting for your friend…' : 'Rematch'}
+          </button>
+          <button type="button" className="button ghost" onClick={onMenu}>
+            Menu
+          </button>
+        </Overlay>
       )}
-    </div>
+    </motion.div>
   );
 }

@@ -336,14 +336,27 @@ function drawTrail(ctx, trail, theme) {
   }
 }
 
+const DISPLAY_FONT = '"Big Shoulders Display Variable", system-ui, sans-serif';
+
+function fontReady(font) {
+  try {
+    return document.fonts ? document.fonts.check(font) : true;
+  } catch {
+    return true;
+  }
+}
+
 function centreText(ctx, text, size, color, glow, y = TABLE.height / 2) {
-  const font = `800 ${size}px system-ui, -apple-system, Segoe UI, sans-serif`;
+  const font = `800 ${size}px ${DISPLAY_FONT}`;
+  // Until the web font arrives the text draws in a fallback; keep the two apart
+  // in the cache so the real face replaces it as soon as it's ready.
+  const ready = fontReady(font);
   ctx.save();
   ctx.font = font;
   const halfW = ctx.measureText(text).width / 2 + GLOW_MARGIN;
   ctx.restore();
   const sprite = cached(
-    `text|${text}|${size}|${color}|${glow}`,
+    `text|${text}|${size}|${color}|${glow}|${ready}`,
     halfW,
     size * 0.7 + GLOW_MARGIN,
     (g) => {
@@ -436,16 +449,16 @@ export function render(
 
   if (state.status === STATUS.COUNTDOWN) {
     const n = Math.ceil(state.timer);
-    centreText(ctx, n > 0 ? String(n) : 'GO', 96, theme.text, theme.glow);
+    centreText(ctx, n > 0 ? String(n) : 'GO', 116, theme.text, theme.glow);
   } else if (state.status === STATUS.GOAL) {
     const color = state.lastScorer === 0 ? bottomColor : topColor;
-    centreText(ctx, 'GOAL!', 72, color, Math.max(theme.glow, 0.4));
+    centreText(ctx, 'GOAL!', 88, color, Math.max(theme.glow, 0.4));
   } else if (state.announce) {
     // "Big paddle!" in the colour of whoever picked it up.
     const { type, player } = state.announce;
     const color = player === 0 ? bottomColor : topColor;
     const label = `${POWER_UPS[type].label}!`;
-    centreText(ctx, label, 34, color, Math.max(theme.glow, 0.5), TABLE.height / 2 + 90);
+    centreText(ctx, label, 40, color, Math.max(theme.glow, 0.5), TABLE.height / 2 + 90);
   }
 
   ctx.restore();
