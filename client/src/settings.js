@@ -30,6 +30,7 @@ export const DEFAULTS = {
   vibration: true, // phone controller buzz on hits and goals
   theme: 'neon', // table look: neon | ice | retro | classic
   powerUps: true, // Big paddle / Freeze / Turbo pickups (online: the room creator's choice)
+  padControl: 'touch', // phone controller: 'touch' (drag a finger) or 'tilt' (tilt the phone)
 };
 
 function load() {

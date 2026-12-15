@@ -85,6 +85,14 @@ describe('game server', () => {
     pad2.emit(EVENTS.PAD_INPUT, { x: 0.25, y: 2 }); // y is out of range and gets clamped
     expect(await got).toEqual({ seat: 1, input: { x: 0.25, y: 1 } });
 
+    // A flick (tilt mode) arrives with a lunge flag; junk flags are dropped.
+    const flick = next(host, EVENTS.PAD_INPUT);
+    pad1.emit(EVENTS.PAD_INPUT, { x: 0.5, y: 0.5, lunge: true });
+    expect(await flick).toEqual({ seat: 0, input: { x: 0.5, y: 0.5, lunge: true } });
+    const plain = next(host, EVENTS.PAD_INPUT);
+    pad1.emit(EVENTS.PAD_INPUT, { x: 0.5, y: 0.5, lunge: 'yes' });
+    expect(await plain).toEqual({ seat: 0, input: { x: 0.5, y: 0.5 } });
+
     const fb = next(pad1, EVENTS.PAD_FEEDBACK);
     host.emit(EVENTS.PAD_FEEDBACK, { seat: 0, kind: 'hit' });
     expect(await fb).toEqual({ seat: 0, kind: 'hit' });

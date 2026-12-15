@@ -4,7 +4,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { EVENTS } from '@glide/shared/events.js';
 import { connect } from '../net/socket.js';
-import { getSettings } from '../settings.js';
+import { getSettings, updateSettings } from '../settings.js';
+import { createTiltController, requestTiltPermission, isLandscape } from '../game/tilt.js';
 
 const SEND_EVERY_MS = 16; // about 60 updates a second
 const COLORS = ['var(--bottom)', 'var(--top)'];
@@ -54,9 +55,18 @@ export default function Pad({ code: initialCode }) {
   const [score, setScore] = useState([0, 0]);
   const [banner, setBanner] = useState(null);
   const [touching, setTouching] = useState(false);
+  const [control, setControl] = useState(getSettings().padControl); // 'touch' | 'tilt'
+  // 'off' | 'asking' | 'on' | 'denied' | 'unsupported' | 'no-sensor'
+  const [tiltStatus, setTiltStatus] = useState('off');
+  const [landscape, setLandscape] = useState(false);
   const socketRef = useRef(null);
   const areaRef = useRef(null);
+  const marbleRef = useRef(null);
+  const tiltRef = useRef(null);
+  const touchingRef = useRef(false);
   const pending = useRef(undefined); // latest position not yet sent (undefined = nothing new)
+  const lastSent = useRef(null);
+  const pendingLunge = useRef(false); // a flick waiting to be sent
   const wakeLock = useRef(null);
 
   // Connect and take a seat.
@@ -98,11 +108,16 @@ export default function Pad({ code: initialCode }) {
       if (msg.kind === 'restart') setBanner(null);
     });
 
-    // Send at most one position per frame.
+    // Send at most one position per frame. A flick rides along with the latest position.
     const timer = setInterval(() => {
-      if (pending.current === undefined || !socket.connected) return;
-      socket.emit(EVENTS.PAD_INPUT, pending.current);
+      if (!socket.connected) return;
+      if (pending.current === undefined && !pendingLunge.current) return;
+      let msg = pending.current === undefined ? lastSent.current : pending.current;
+      if (pendingLunge.current && msg) msg = { ...msg, lunge: true };
+      socket.emit(EVENTS.PAD_INPUT, msg);
+      if (pending.current !== undefined) lastSent.current = pending.current;
       pending.current = undefined;
+      pendingLunge.current = false;
     }, SEND_EVERY_MS);
 
     return () => {
@@ -134,6 +149,67 @@ export default function Pad({ code: initialCode }) {
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, [state]);
 
+  // ----- Tilt controls -----
+
+  function stopTilt() {
+    tiltRef.current?.stop();
+    tiltRef.current = null;
+  }
+
+  useEffect(() => stopTilt, []);
+
+  useEffect(() => {
+    const check = () => setLandscape(isLandscape());
+    check();
+    window.addEventListener('orientationchange', check);
+    window.addEventListener('resize', check);
+    return () => {
+      window.removeEventListener('orientationchange', check);
+      window.removeEventListener('resize', check);
+    };
+  }, []);
+
+  function chooseControl(next) {
+    setControl(next);
+    updateSettings({ padControl: next });
+    if (next === 'touch') {
+      stopTilt();
+      setTiltStatus('off');
+      pending.current = null; // let go of the paddle
+    }
+  }
+
+  // Must run straight from a tap: iPhones only show the permission prompt then.
+  async function enableTilt() {
+    keepAwake();
+    setTiltStatus('asking');
+    const permission = await requestTiltPermission();
+    if (permission !== 'granted') {
+      setTiltStatus(permission);
+      return;
+    }
+    stopTilt();
+    tiltRef.current = createTiltController({
+      onMove: (pos) => {
+        if (marbleRef.current) {
+          // Keep the whole marble inside the pad, even at the edges.
+          marbleRef.current.style.left = `calc(28px + (100% - 56px) * ${pos.x})`;
+          marbleRef.current.style.top = `calc(28px + (100% - 56px) * ${pos.y})`;
+        }
+        if (!touchingRef.current) pending.current = pos; // a finger on the pad wins
+      },
+      onFlick: () => {
+        pendingLunge.current = true;
+        vibrate(15);
+      },
+      onNoSensor: () => {
+        stopTilt();
+        setTiltStatus('no-sensor');
+      },
+    });
+    setTiltStatus('on');
+  }
+
   function position(e) {
     const rect = areaRef.current.getBoundingClientRect();
     return {
@@ -147,6 +223,7 @@ export default function Pad({ code: initialCode }) {
     areaRef.current.setPointerCapture?.(e.pointerId);
     keepAwake();
     setTouching(true);
+    touchingRef.current = true;
     pending.current = position(e);
   }
 
@@ -158,7 +235,9 @@ export default function Pad({ code: initialCode }) {
 
   function onUp() {
     setTouching(false);
-    pending.current = null;
+    touchingRef.current = false;
+    // In tilt mode the paddle keeps following the tilt; in touch mode it stops.
+    if (control === 'touch' || tiltStatus !== 'on') pending.current = null;
   }
 
   if (state === 'enter-code') {
@@ -220,27 +299,90 @@ export default function Pad({ code: initialCode }) {
   const mine = score[seat];
   const theirs = score[1 - seat];
 
+  const tiltOn = control === 'tilt' && tiltStatus === 'on';
+  const TILT_MESSAGES = {
+    denied: 'Motion access was not allowed. Tap Enable tilt to try again, or use Touch.',
+    unsupported:
+      "This browser doesn't share motion sensors here. Tilt needs the site on https:// (the live site is). Use Touch for now.",
+    'no-sensor': 'No motion readings came through. This phone may not have the sensor. Use Touch.',
+  };
+
   return (
     <div className="pad" style={{ '--pad-color': color }}>
       <header className="pad-header">
         <span className="pad-player">Player {seat + 1}</span>
+        <div className="segmented pad-mode" role="radiogroup" aria-label="Control">
+          {['touch', 'tilt'].map((m) => (
+            <button
+              key={m}
+              type="button"
+              role="radio"
+              aria-checked={control === m}
+              className={control === m ? 'active' : ''}
+              onClick={() => chooseControl(m)}
+            >
+              {m === 'touch' ? 'Touch' : 'Tilt'}
+            </button>
+          ))}
+        </div>
         <span className="pad-score">
           {mine} – {theirs}
         </span>
       </header>
       <div
         ref={areaRef}
-        className={`pad-area ${seat === 0 ? 'goal-bottom' : 'goal-top'} ${touching ? 'touching' : ''}`}
+        className={`pad-area ${seat === 0 ? 'goal-bottom' : 'goal-top'} ${touching || tiltOn ? 'touching' : ''}`}
         onPointerDown={onDown}
         onPointerMove={onMove}
         onPointerUp={onUp}
         onPointerCancel={onUp}
         role="application"
-        aria-label="Touchpad: drag to move your paddle"
+        aria-label={
+          tiltOn ? 'Tilt your phone to move your paddle' : 'Touchpad: drag to move your paddle'
+        }
       >
-        <span className="pad-hint">{touching ? '' : 'Drag here to move your paddle'}</span>
+        {control === 'touch' && (
+          <span className="pad-hint">{touching ? '' : 'Drag here to move your paddle'}</span>
+        )}
+
+        {control === 'tilt' && !tiltOn && (
+          <div className="tilt-setup" onPointerDown={(e) => e.stopPropagation()}>
+            <p className="pad-hint">
+              Hold your phone comfortably, then tilt it to move. Flick it forward to smash.
+            </p>
+            {TILT_MESSAGES[tiltStatus] && (
+              <p className="tilt-error" role="alert">
+                {TILT_MESSAGES[tiltStatus]}
+              </p>
+            )}
+            <button
+              type="button"
+              className="button primary"
+              disabled={tiltStatus === 'asking'}
+              onClick={enableTilt}
+            >
+              {tiltStatus === 'asking' ? 'Waiting…' : 'Enable tilt'}
+            </button>
+          </div>
+        )}
+
+        {tiltOn && (
+          <>
+            <span ref={marbleRef} className="tilt-marble" aria-hidden="true" />
+            {landscape && <span className="pad-hint">Turn your phone upright for tilt</span>}
+          </>
+        )}
+
         {banner && <span className="pad-banner">{banner}</span>}
       </div>
+      {tiltOn && (
+        <div className="tilt-bar">
+          <button type="button" className="button" onClick={() => tiltRef.current?.recenter()}>
+            Re-centre
+          </button>
+          <span className="setting-hint">Flick forward to smash</span>
+        </div>
+      )}
     </div>
   );
 }

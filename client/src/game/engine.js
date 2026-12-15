@@ -9,24 +9,12 @@ import { createBot, mirrorState, unmirrorInput } from '@glide/shared/bot.js';
 import { createInput } from './input.js';
 import { render, computeView } from './render.js';
 import { getTheme } from './themes.js';
+import { padToTable } from './padMapping.js';
 import * as audio from './audio.js';
 import { getSettings } from '../settings.js';
 
 const MAX_FRAME_TIME = 0.25; // seconds; avoids a huge catch-up after a background tab
 const TRAIL_LENGTH = 10;
-
-/**
- * A phone's touch (0..1 across its pad) mapped onto that player's half of the table.
- * Everyone looks at the same screen, so "up" on a phone is "up" on the table for both players.
- */
-export function padToTable(seat, input) {
-  if (!input) return null;
-  const half = TABLE.height / 2;
-  return {
-    x: input.x * TABLE.width,
-    y: seat === PLAYER.BOTTOM ? half + input.y * half : input.y * half,
-  };
-}
 
 /**
  * callbacks: { onScore(score), onStatus(status), onOver(winner, score), onEvent(event),
@@ -180,7 +168,9 @@ export function createEngine(
     const inputs = input.read(state);
     if (padHost) {
       for (const seat of [PLAYER.BOTTOM, PLAYER.TOP]) {
-        if (padHost.hasPhone(seat)) inputs[seat] = padToTable(seat, padHost.input(seat));
+        if (padHost.hasPhone(seat)) {
+          inputs[seat] = padToTable(seat, padHost.input(seat), padHost.lunging(seat));
+        }
       }
     }
     const topIsPhone = padHost?.seatTaken(PLAYER.TOP);
