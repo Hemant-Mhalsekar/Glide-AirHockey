@@ -28,11 +28,17 @@ function clamp01(v) {
 
 /**
  * clientOrigin: which website may connect ('*' in development).
+ * simulatedJitterMs: for testing phone controllers; delays each relayed phone input by a
+ *   random 0..this many ms (in order, like Wi-Fi). Leave at 0 in production.
  * simulatedLagMs: for testing online play on one machine; adds this much round-trip delay
  *   to online messages (half each way). Leave at 0 in production.
  * Returns { app, server, io, rooms, online } so tests can start it on any port.
  */
-export function createGameServer({ clientOrigin = '*', simulatedLagMs = 0 } = {}) {
+export function createGameServer({
+  clientOrigin = '*',
+  simulatedLagMs = 0,
+  simulatedJitterMs = 0,
+} = {}) {
   const app = express();
   const server = http.createServer(app);
   const io = new Server(server, {
@@ -41,6 +47,14 @@ export function createGameServer({ clientOrigin = '*', simulatedLagMs = 0 } = {}
   const rooms = createRoomStore();
   const oneWayLag = Math.max(0, simulatedLagMs) / 2;
   const later = (fn) => (oneWayLag ? setTimeout(fn, oneWayLag) : fn());
+  // Wi-Fi-like jitter for phone input: random delay, but never out of order.
+  let jitterQueueEnd = 0;
+  const jittered = (fn) => {
+    if (!simulatedJitterMs) return fn();
+    const now = performance.now();
+    jitterQueueEnd = Math.max(jitterQueueEnd, now + Math.random() * simulatedJitterMs);
+    setTimeout(fn, jitterQueueEnd - now);
+  };
 
   // Online 1v1: the server runs the physics for every room at a fixed rate.
   const online = createOnlineManager({
@@ -123,17 +137,44 @@ export function createGameServer({ clientOrigin = '*', simulatedLagMs = 0 } = {}
 
       const found = rooms.findPad(socket.id);
       if (!found) return;
+      // Input is { x, y, t, lunge? } (a position), { up: true, t } (finger lifted),
+      // or null (older phones). t is the phone's own timestamp, used to smooth timing.
       let input = null;
       if (msg) {
-        const x = clamp01(msg.x);
-        const y = clamp01(msg.y);
-        if (x === null || y === null) return;
-        input = { x, y };
-        if (msg.lunge === true) input.lunge = true; // a flick of the phone (tilt mode)
+        if (msg.up === true) {
+          input = { up: true };
+        } else {
+          const x = clamp01(msg.x);
+          const y = clamp01(msg.y);
+          if (x === null || y === null) return;
+          input = { x, y };
+          if (msg.lunge === true) input.lunge = true; // a flick of the phone (tilt mode)
+        }
+        if (Number.isFinite(msg.t)) input.t = msg.t;
       }
-      // A flick must arrive, so only plain position updates may be dropped under load.
-      const target = input?.lunge ? io.to(found.room.hostId) : io.to(found.room.hostId).volatile;
-      target.emit(EVENTS.PAD_INPUT, { seat: found.seat, input });
+      // Flicks and finger-ups must arrive; plain positions may be dropped under load.
+      const important = !input || input.up || input.lunge;
+      const target = important ? io.to(found.room.hostId) : io.to(found.room.hostId).volatile;
+      jittered(() => target.emit(EVENTS.PAD_INPUT, { seat: found.seat, input }));
+    });
+
+    // Direct-link setup (WebRTC): pass connection details between a phone and the laptop.
+    // After that, input can travel straight between them over the Wi-Fi.
+    socket.on(EVENTS.PAD_SIGNAL, (msg) => {
+      if (!msg || typeof msg !== 'object') return;
+      const signal = {};
+      if (msg.description && typeof msg.description === 'object')
+        signal.description = msg.description;
+      if (msg.candidate && typeof msg.candidate === 'object') signal.candidate = msg.candidate;
+      if (!signal.description && !signal.candidate) return;
+      const pad = rooms.findPad(socket.id);
+      if (pad) {
+        io.to(pad.room.hostId).emit(EVENTS.PAD_SIGNAL, { ...signal, seat: pad.seat });
+        return;
+      }
+      const room = rooms.findHosted(socket.id);
+      const seat = room && Number.isInteger(msg.seat) ? room.seats[msg.seat] : null;
+      if (seat?.connected) io.to(seat.socketId).emit(EVENTS.PAD_SIGNAL, signal);
     });
 
     // ----- Online 1v1 -----

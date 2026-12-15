@@ -13,6 +13,10 @@ import { padToTable } from './padMapping.js';
 import * as audio from './audio.js';
 import { getSettings } from '../settings.js';
 
+// ?debug in the address: record recent frames for measuring smoothness (see tests/perf).
+const DEBUG =
+  typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('debug');
+
 const MAX_FRAME_TIME = 0.25; // seconds; avoids a huge catch-up after a background tab
 const TRAIL_LENGTH = 10;
 
@@ -222,6 +226,36 @@ export function createEngine(
 
   if (online) onlineClient.onEvents(handleEvents);
 
+  // ?debug overlay: frames per second, slowest recent frame, and each phone's route/delay.
+  const perf = { frames: 0, since: performance.now(), fps: 0, worst: 0, worstNow: 0, last: null };
+  function drawDebug(now) {
+    perf.frames++;
+    if (perf.last !== null) perf.worstNow = Math.max(perf.worstNow, now - perf.last);
+    perf.last = now;
+    if (now - perf.since >= 1000) {
+      perf.fps = Math.round((perf.frames * 1000) / (now - perf.since));
+      perf.worst = perf.worstNow;
+      perf.frames = 0;
+      perf.worstNow = 0;
+      perf.since = now;
+    }
+    const lines = [`${perf.fps} fps · slowest frame ${perf.worst.toFixed(0)} ms`];
+    if (padHost) {
+      for (const seat of [PLAYER.BOTTOM, PLAYER.TOP]) {
+        if (!padHost.hasPhone(seat)) continue;
+        const st = padHost.stats(seat);
+        lines.push(`P${seat + 1} phone: ${st.link} · smoothing ${st.delayMs.toFixed(0)} ms`);
+      }
+    }
+    ctx.save();
+    ctx.font = '12px ui-monospace, Menlo, monospace';
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
+    ctx.fillRect(8, cssHeight - 12 - lines.length * 16, 260, lines.length * 16 + 6);
+    ctx.fillStyle = '#a7f3d0';
+    lines.forEach((l, i) => ctx.fillText(l, 14, cssHeight - 14 - (lines.length - 1 - i) * 16));
+    ctx.restore();
+  }
+
   function draw() {
     if (!cssWidth) return;
     const { effects, trail, theme } = getSettings();
@@ -233,6 +267,7 @@ export function createEngine(
       trail: trail ? fx.trail : [],
     };
     render(ctx, state, view, cssWidth, cssHeight, shown, flip, getTheme(theme));
+    if (DEBUG) drawDebug(performance.now());
   }
 
   function frame(now) {
@@ -258,6 +293,15 @@ export function createEngine(
 
     notify();
     draw();
+    if (DEBUG) {
+      const d = (window.__glideDebug ??= { frames: [] });
+      d.frames.push({
+        t: now,
+        status: state.status,
+        paddles: state.paddles.map((p) => ({ x: p.x, y: p.y })),
+      });
+      if (d.frames.length > 3000) d.frames.shift();
+    }
   }
 
   return {

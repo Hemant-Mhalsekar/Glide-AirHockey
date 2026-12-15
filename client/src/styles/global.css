@@ -1007,3 +1007,17 @@ input[type='range']:disabled {
 .tilt-bar .button {
   padding: 10px 18px;
 }
+
+/* Which route phone input takes: straight to the laptop, or via the game server. */
+.pad-link {
+  position: absolute;
+  left: 14px;
+  bottom: 12px;
+  font-size: 12px;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.pad-link.direct {
+  color: var(--pad-color);
+}

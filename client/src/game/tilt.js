@@ -6,7 +6,12 @@
 
 export const TILT_RANGE_SIDE = 22; // degrees left/right from neutral to reach the table's edge
 export const TILT_RANGE_FORWARD = 18; // degrees forward/back from neutral to reach the end
-export const SMOOTHING = 0.35; // 0..1: how quickly the paddle follows the tilt (higher = snappier)
+export const SMOOTHING = 0.35; // simple smoothing, kept for reference/tests (see OneEuro below)
+// One Euro filter settings (smoothing that adapts to speed): steady when the phone is
+// nearly still, quick when it moves fast.
+export const EURO_MIN_CUTOFF = 1.5; // Hz: smoothing at rest (lower = steadier, laggier)
+export const EURO_BETA = 25; // how fast smoothing lets go as speed rises (higher = snappier)
+export const EURO_D_CUTOFF = 1; // Hz: smoothing of the speed estimate
 export const FLICK_THRESHOLD = 13; // m/s² of acceleration (gravity removed) that counts as a flick
 export const FLICK_COOLDOWN_MS = 350;
 export const NO_SENSOR_TIMEOUT_MS = 1500;
@@ -28,6 +33,36 @@ export function tiltToPad({ beta, gamma }, neutral) {
   return {
     x: clamp01(0.5 + (gamma - neutral.gamma) / (2 * TILT_RANGE_SIDE)),
     y: clamp01(0.5 + (beta - neutral.beta) / (2 * TILT_RANGE_FORWARD)),
+  };
+}
+
+/**
+ * One Euro filter (Casiez, Roussel & Vogel, CHI 2012): a low-pass filter whose
+ * cut-off rises with speed. Slow movements are smoothed (no jitter), fast ones pass
+ * through almost unchanged (little lag). Feed it values with timestamps in ms.
+ */
+export function createOneEuro({
+  minCutoff = EURO_MIN_CUTOFF,
+  beta = EURO_BETA,
+  dCutoff = EURO_D_CUTOFF,
+} = {}) {
+  let x = null;
+  let dx = 0;
+  let lastT = null;
+  const alpha = (cutoff, dt) => 1 / (1 + 1 / (2 * Math.PI * cutoff * dt));
+  return (value, tMs) => {
+    if (x === null) {
+      x = value;
+      lastT = tMs;
+      return x;
+    }
+    const dt = Math.max(1e-3, (tMs - lastT) / 1000);
+    lastT = tMs;
+    const rawSpeed = (value - x) / dt;
+    dx += (rawSpeed - dx) * alpha(dCutoff, dt);
+    const cutoff = minCutoff + beta * Math.abs(dx);
+    x += (value - x) * alpha(cutoff, dt);
+    return x;
   };
 }
 
@@ -88,15 +123,16 @@ export async function requestTiltPermission() {
 
 /**
  * Listens to the sensors and reports pad positions.
- *   onMove({ x, y })   smoothed position, about as often as the sensor fires (~60/s)
+ *   onMove({ x, y, t }) smoothed position + sensor time (ms), about 60 times a second
  *   onFlick()          a sharp flick of the phone
  *   onNoSensor()       nothing arrived within 1.5 s (no sensor, or not allowed here)
  * The first reading becomes "neutral" (the middle of the table); recenter() resets it.
  */
 export function createTiltController({ onMove, onFlick, onNoSensor }) {
   let neutral = null;
-  let last = null;
   let latestRaw = null;
+  let filterX = createOneEuro();
+  let filterY = createOneEuro();
   const flick = createFlickDetector();
 
   const noSensorTimer = setTimeout(() => {
@@ -107,8 +143,9 @@ export function createTiltController({ onMove, onFlick, onNoSensor }) {
     if (e.beta === null || e.gamma === null) return;
     latestRaw = { beta: e.beta, gamma: e.gamma };
     if (!neutral) neutral = latestRaw;
-    last = smooth(last, tiltToPad(latestRaw, neutral));
-    onMove?.(last);
+    const raw = tiltToPad(latestRaw, neutral);
+    const t = e.timeStamp || performance.now();
+    onMove?.({ x: filterX(raw.x, t), y: filterY(raw.y, t), t });
   }
 
   function onMotion(e) {
@@ -122,7 +159,8 @@ export function createTiltController({ onMove, onFlick, onNoSensor }) {
     /** Make the way the phone is held right now the middle of the table. */
     recenter() {
       if (latestRaw) neutral = latestRaw;
-      last = null;
+      filterX = createOneEuro();
+      filterY = createOneEuro();
     },
     stop() {
       clearTimeout(noSensorTimer);

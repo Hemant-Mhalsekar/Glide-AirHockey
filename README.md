@@ -94,6 +94,8 @@ npm run dev:https
 
 It uses a self-signed certificate, so the laptop and each phone show a "not private" warning once: choose **Advanced → Proceed** (Chrome) or **Show Details → visit this website** (Safari).
 
+**Smooth controls.** Phones connect straight to the big screen over your Wi-Fi when they can (WebRTC, shown as "⚡ Direct" on the phone), and fall back to the game server if not. The big screen replays each phone's movement a few milliseconds behind, blending between samples, so choppy Wi-Fi doesn't make the paddle stutter. **Settings → Phone controller feel** trades smoothness for speed (Smoothest / Balanced / Fastest).
+
 If phones can't connect, check that your laptop's firewall allows Node.js on port 5173. (In development the website forwards game traffic to the server, so phones only need that one port.)
 
 | Command              | What it does                                             |
@@ -107,6 +109,12 @@ If phones can't connect, check that your laptop's firewall allows Node.js on por
 | `npm start`          | Run the game server (production)                         |
 | `npm run lint`       | Check code with ESLint                                   |
 | `npm run format`     | Format code with Prettier                                |
+
+### Checking smoothness
+
+- Add `?debug` to the big screen's address: it shows frames per second, the slowest recent frame, and for each phone whether it's connected directly and how much smoothing delay is in use.
+- Add `?relay` to a phone's address to force the server route (to compare it with the direct link).
+- Start the server with `SIMULATED_JITTER_MS=40 npm run dev` to make phone input arrive unevenly through the server, like busy Wi-Fi.
 
 ### Demo mode
 
@@ -125,7 +133,8 @@ shared/            Pure game logic: no DOM, canvas or sockets (the server will r
 client/            React + Vite web app
   src/game/        engine.js (loop), render.js (canvas), themes.js, input.js, audio.js,
                    tilt.js (phone tilt + flick), padMapping.js (phone input → table)
-  src/net/         Socket connection, phone-controller host, online client (interpolation)
+  src/net/         Socket connection, phone-controller host, online client (interpolation),
+                   inputBuffer.js (smooths phone input timing), directLink.js (phone ↔ screen WebRTC)
   src/screens/     Home, ModeSelect, Game, Settings, PadLobby (QR code),
                    Pad (the phone's touchpad), OnlineLobby (create / join a room)
   src/settings.js  Player settings saved in the browser

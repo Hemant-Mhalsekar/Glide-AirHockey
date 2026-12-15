@@ -146,6 +146,32 @@ export default function Settings({ onBack }) {
           checked={s.powerUps}
           onChange={(powerUps) => updateSettings({ powerUps })}
         />
+        <div className="setting wide">
+          <span className="setting-label" id="feel-label">
+            <span>Phone controller feel</span>
+            <span className="setting-hint">
+              Smoothest evens out choppy Wi-Fi best; Fastest reacts soonest. Set on the big screen.
+            </span>
+          </span>
+          <div className="segmented" role="radiogroup" aria-labelledby="feel-label">
+            {[
+              ['smooth', 'Smoothest'],
+              ['balanced', 'Balanced'],
+              ['fast', 'Fastest'],
+            ].map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                role="radio"
+                aria-checked={s.padFeel === id}
+                className={s.padFeel === id ? 'active' : ''}
+                onClick={() => updateSettings({ padFeel: id })}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
         <Toggle
           id="vibration"
           label="Vibrate phone controllers"
