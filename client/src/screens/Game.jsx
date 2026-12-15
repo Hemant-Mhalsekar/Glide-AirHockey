@@ -6,10 +6,25 @@ import { AnimatePresence, motion } from 'motion/react';
 import { WIN_SCORE } from '@glide/shared/constants.js';
 import SoundToggle from '../components/SoundToggle.jsx';
 import { Icon } from '../components/ui.jsx';
+import SidePanel, { toKmh } from '../components/SidePanel.jsx';
 import { THEMES } from '../game/themes.js';
 import { useSettings } from '../settings.js';
 
 const SEAT_CLASS = ['bottom', 'top'];
+
+// The arena: the theme's background with a soft light on the table.
+// Browsers without color-mix() just get the plain background.
+const arenaStyle = (t) => ({
+  backgroundColor: t.background,
+  backgroundImage: `radial-gradient(ellipse 55% 70% at 50% 55%, color-mix(in srgb, ${t.rail} 16%, ${t.background}) 0%, ${t.background} 75%)`,
+});
+
+const freshStats = () => ({ hits: 0, shots: 0, last: 0, best: 0 });
+
+// Space between the table and a side panel, and the room a panel needs.
+const BENCH_GAP = 32;
+const BENCH_FULL = 230;
+const BENCH_COMPACT = 150;
 
 // One side of the scoreboard. The number flips over when it changes, and the
 // red goal lamp above it spins up when that side scores.
@@ -116,9 +131,27 @@ export default function Game({
   const [graceLeft, setGraceLeft] = useState(0);
   const [onlineInfo, setOnlineInfo] = useState(onlineClient?.info ?? null);
   const [leaving, setLeaving] = useState(false); // online "leave the match?" panel
+  const [table, setTable] = useState(null); // where the table sits on screen
+  const [stats, setStats] = useState(() => [freshStats(), freshStats()]);
+  const [effects, setEffects] = useState([]);
+  const [, setTick] = useState(0); // re-reads phone links now and then
 
   useEffect(() => {
     // Tell phones about hits, goals and the score, so they can buzz and show it.
+    // Shot speed and hit counts for the side panels.
+    const countHit = (e) => {
+      if (e.type !== 'hit') return;
+      const kmh = toKmh(e.speed ?? 0);
+      setStats((prev) =>
+        prev.map((st, seat) =>
+          seat === e.player
+            ? { hits: st.hits + 1, shots: st.shots + 1, last: kmh, best: Math.max(st.best, kmh) }
+            : st,
+        ),
+      );
+    };
+    let lastTotal = 0;
+
     const toPhones = (e) => {
       if (!padHost) return;
       if (e.type === 'hit') {
@@ -141,6 +174,10 @@ export default function Game({
       canvasRef.current,
       {
         onScore: (s) => {
+          // A restart or rematch: the score went back down, so start the stats again.
+          const total = s[0] + s[1];
+          if (total < lastTotal) setStats([freshStats(), freshStats()]);
+          lastTotal = total;
           setScore(s);
           padHost?.feedback({ kind: 'score', score: s });
         },
@@ -149,7 +186,12 @@ export default function Game({
           if (s !== STATUS.OVER) setWinner(null);
         },
         onOver: (w) => setWinner(w),
-        onEvent: toPhones,
+        onEvent: (e) => {
+          countHit(e);
+          toPhones(e);
+        },
+        onView: setTable,
+        onEffects: setEffects,
         onDropped: (d, seconds) => {
           setDropped(d.map((x, i) => (x ? i : -1)).filter((i) => i !== -1));
           setGraceLeft(seconds);
@@ -210,6 +252,56 @@ export default function Game({
   const iAmOffline = online && onlineInfo?.connection !== 'online';
   const friendDropped = online && dropped.includes(1 - mySeat);
 
+  // Phones can switch between the direct link and the server mid-match.
+  useEffect(() => {
+    if (!padHost) return undefined;
+    const id = setInterval(() => setTick((n) => n + 1), 2000);
+    return () => clearInterval(id);
+  }, [padHost]);
+
+  // How each player is playing, in a few words.
+  function controlFor(seat) {
+    if (mode === 'local') return seat === 0 ? 'Mouse or touch' : 'Arrow keys';
+    if (vsBot) return seat === 0 ? 'Mouse or touch' : null;
+    if (online) return seat === mySeat ? 'Mouse or touch' : 'Playing online';
+    if (mode === 'pad') {
+      if (padHost?.hasPhone(seat)) {
+        return padHost.stats?.(seat)?.link === 'direct'
+          ? 'Phone, direct link'
+          : 'Phone, via server';
+      }
+      return seat === 0 ? 'Mouse' : null;
+    }
+    return null;
+  }
+
+  // The benches sit beside the table when there's room: full, compact, or not at all.
+  const room = table ? table.left - BENCH_GAP * 2 : 0;
+  const bench = room >= BENCH_FULL ? 'full' : room >= BENCH_COMPACT ? 'compact' : null;
+  const benchWidth = bench === 'full' ? Math.min(264, room) : Math.min(210, room);
+  const benchFor = (seat, side) => (
+    <SidePanel
+      key={side}
+      side={side}
+      seatClass={SEAT_CLASS[seat]}
+      name={tags[seat]}
+      control={controlFor(seat)}
+      score={score[seat]}
+      stats={stats[seat]}
+      effects={effects.filter((e) => e.player === seat)}
+      compact={bench === 'compact'}
+      style={
+        side === 'bottom'
+          ? {
+              width: benchWidth,
+              left: table.left - BENCH_GAP - benchWidth,
+              bottom: table.canvasHeight - (table.top + table.height),
+            }
+          : { width: benchWidth, left: table.left + table.width + BENCH_GAP, top: table.top }
+      }
+    />
+  );
+
   function winnerText() {
     if (vsBot) return winner === 0 ? 'You win!' : 'Computer wins';
     if (online) return winner === mySeat ? 'You win!' : 'Your friend wins';
@@ -219,7 +311,7 @@ export default function Game({
   return (
     <motion.div
       className="game"
-      style={{ background: THEMES[theme]?.background ?? THEMES.neon.background }}
+      style={arenaStyle(THEMES[theme] ?? THEMES.neon)}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 0.35 }}
@@ -258,7 +350,16 @@ export default function Game({
         <SoundToggle className="dark" />
       </header>
 
-      <canvas ref={canvasRef} className="table-canvas" />
+      <div className="table-area">
+        <canvas ref={canvasRef} className="table-canvas" />
+        {bench && table && (
+          <>
+            {/* The bottom player's bench by the bottom half, the top player's by the top. */}
+            {benchFor(leftSeat, 'bottom')}
+            {benchFor(rightSeat, 'top')}
+          </>
+        )}
+      </div>
 
       {/* Local and phone modes: the pause menu. */}
       {!online && status === STATUS.PAUSED && (

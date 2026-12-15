@@ -22,9 +22,10 @@ const TRAIL_LENGTH = 10;
 
 /**
  * callbacks: { onScore(score), onStatus(status), onOver(winner, score), onEvent(event),
+ *   onView(tableRect), onEffects(effects),
  *   onDropped(droppedBySeat, secondsLeft) (online only) }
  * React uses these to show the scoreboard and menus; they fire only on change.
- * onEvent gets { type: 'hit', player, strength } | { type: 'goal', scorer, score }
+ * onEvent gets { type: 'hit', player, strength, speed } | { type: 'goal', scorer, score }
  *   | { type: 'over', winner, score }.
  * options:
  *   mode: 'local' | 'bot' | 'pad' | 'online' | 'demo' (computer vs computer, for screenshots)
@@ -59,6 +60,7 @@ export function createEngine(
   let lastTime = null;
   let accumulator = 0;
   let lastScore = '';
+  let lastEffects = '';
   let lastStatus = null;
   let lastCountdown = null;
   const fx = { trail: [], shake: 0, flash: 0, flashPlayer: PLAYER.BOTTOM };
@@ -86,6 +88,15 @@ export function createEngine(
     canvas.height = Math.round(cssHeight * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     view = computeView(cssWidth, cssHeight);
+    // Where the table sits on screen, so the side panels can line up with it.
+    callbacks.onView?.({
+      left: view.offsetX,
+      top: view.offsetY,
+      width: TABLE.width * view.scale,
+      height: TABLE.height * view.scale,
+      canvasWidth: cssWidth,
+      canvasHeight: cssHeight,
+    });
     draw();
   }
 
@@ -101,12 +112,13 @@ export function createEngine(
   }
 
   function handleEvents(events) {
-    const strength = Math.min(1, speedOf(state.puck) / MAX_PUCK_SPEED);
+    const speed = speedOf(state.puck);
+    const strength = Math.min(1, speed / MAX_PUCK_SPEED);
     for (const e of events) {
       switch (e) {
         case 'hit':
           audio.playHit(Math.max(0.2, strength));
-          callbacks.onEvent?.({ type: 'hit', player: nearestPaddle(), strength });
+          callbacks.onEvent?.({ type: 'hit', player: nearestPaddle(), strength, speed });
           break;
         case 'wall':
           audio.playWall(strength);
@@ -156,6 +168,15 @@ export function createEngine(
         lastDropKey = key;
         callbacks.onDropped?.(state.dropped, Math.ceil(state.graceLeft ?? 0));
       }
+    }
+    // Running power-ups, about once a second, for the side panels.
+    const effects = state.effects ?? [];
+    const effectsKey = effects.map((e) => `${e.type}${e.player}${Math.ceil(e.timeLeft)}`).join();
+    if (effectsKey !== lastEffects) {
+      lastEffects = effectsKey;
+      callbacks.onEffects?.(
+        effects.map((e) => ({ type: e.type, player: e.player, timeLeft: e.timeLeft })),
+      );
     }
     if (state.status === STATUS.COUNTDOWN) {
       const n = Math.ceil(state.timer);
