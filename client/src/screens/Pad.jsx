@@ -4,10 +4,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { EVENTS } from '@glide/shared/events.js';
 import { connect } from '../net/socket.js';
+import { createPadLink } from '../net/directLink.js';
 import { getSettings, updateSettings } from '../settings.js';
 import { createTiltController, requestTiltPermission, isLandscape } from '../game/tilt.js';
 
-const SEND_EVERY_MS = 16; // about 60 updates a second
+// Send input as soon as it happens, but not more than about once per screen refresh.
+const MIN_SEND_GAP_MS = 12;
 const COLORS = ['var(--bottom)', 'var(--top)'];
 
 function tokenKey(code) {
@@ -67,6 +69,8 @@ export default function Pad({ code: initialCode }) {
   const pending = useRef(undefined); // latest position not yet sent (undefined = nothing new)
   const lastSent = useRef(null);
   const pendingLunge = useRef(false); // a flick waiting to be sent
+  const flushRef = useRef(() => {}); // sends pending input now (set up with the connection)
+  const [link, setLink] = useState('server'); // 'connecting' | 'direct' | 'server'
   const wakeLock = useRef(null);
 
   // Connect and take a seat.
@@ -84,9 +88,11 @@ export default function Pad({ code: initialCode }) {
         saveToken(code, res.token);
         setSeat(res.seat);
         setState('ready');
+        padLink.start(); // try a direct link to the laptop (falls back to the server)
         vibrate(30);
       });
 
+    const padLink = createPadLink(socket, setLink);
     socket.on('connect', join); // also re-joins (same seat) after a reconnect
     socket.on('connect_error', () => setState((s) => (s === 'ready' ? s : 'unreachable')));
     socket.on('disconnect', () => setState((s) => (s === 'closed' ? s : 'connecting')));
@@ -108,20 +114,39 @@ export default function Pad({ code: initialCode }) {
       if (msg.kind === 'restart') setBanner(null);
     });
 
-    // Send at most one position per frame. A flick rides along with the latest position.
-    const timer = setInterval(() => {
-      if (!socket.connected) return;
+    // Input: { x, y, t } positions, { up: true, t } when let go; t = when it happened
+    // on this phone, so the laptop can replay the motion with even timing.
+    let lastSendAt = -Infinity;
+    function flush() {
       if (pending.current === undefined && !pendingLunge.current) return;
       let msg = pending.current === undefined ? lastSent.current : pending.current;
-      if (pendingLunge.current && msg) msg = { ...msg, lunge: true };
-      socket.emit(EVENTS.PAD_INPUT, msg);
+      if (pendingLunge.current && msg && !msg.up) {
+        msg = { ...msg, t: performance.now(), lunge: true }; // a flick rides on the latest position
+      }
+      pendingLunge.current = false;
       if (pending.current !== undefined) lastSent.current = pending.current;
       pending.current = undefined;
-      pendingLunge.current = false;
-    }, SEND_EVERY_MS);
+      if (!msg) return;
+      lastSendAt = performance.now();
+      // Fastest path first: straight to the laptop; otherwise via the server.
+      if (padLink.send(msg)) return;
+      if (!socket.connected) return;
+      if (msg.up || msg.lunge) socket.emit(EVENTS.PAD_INPUT, msg);
+      else socket.volatile.emit(EVENTS.PAD_INPUT, msg); // a newer position replaces it anyway
+    }
+    flushRef.current = () => {
+      if (performance.now() - lastSendAt >= MIN_SEND_GAP_MS) flush();
+    };
+    // Anything held back by the gap goes out on the next screen refresh.
+    let raf = requestAnimationFrame(function loop() {
+      flush();
+      raf = requestAnimationFrame(loop);
+    });
 
     return () => {
-      clearInterval(timer);
+      cancelAnimationFrame(raf);
+      flushRef.current = () => {};
+      padLink.close();
       socket.close();
       socketRef.current = null;
     };
@@ -175,7 +200,8 @@ export default function Pad({ code: initialCode }) {
     if (next === 'touch') {
       stopTilt();
       setTiltStatus('off');
-      pending.current = null; // let go of the paddle
+      pending.current = { up: true, t: performance.now() }; // let go of the paddle
+      flushRef.current();
     }
   }
 
@@ -196,10 +222,13 @@ export default function Pad({ code: initialCode }) {
           marbleRef.current.style.left = `calc(28px + (100% - 56px) * ${pos.x})`;
           marbleRef.current.style.top = `calc(28px + (100% - 56px) * ${pos.y})`;
         }
-        if (!touchingRef.current) pending.current = pos; // a finger on the pad wins
+        if (touchingRef.current) return; // a finger on the pad wins
+        pending.current = pos; // { x, y, t }
+        flushRef.current();
       },
       onFlick: () => {
         pendingLunge.current = true;
+        flushRef.current();
         vibrate(15);
       },
       onNoSensor: () => {
@@ -210,34 +239,45 @@ export default function Pad({ code: initialCode }) {
     setTiltStatus('on');
   }
 
+  const rectRef = useRef(null); // the pad's position, measured once per touch
+
+  /** Finger position on the pad (0..1) and when it happened. */
   function position(e) {
-    const rect = areaRef.current.getBoundingClientRect();
+    const rect = rectRef.current ?? areaRef.current.getBoundingClientRect();
     return {
       x: Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width)),
       y: Math.min(1, Math.max(0, (e.clientY - rect.top) / rect.height)),
+      t: e.timeStamp || performance.now(),
     };
   }
 
   function onDown(e) {
     e.preventDefault();
     areaRef.current.setPointerCapture?.(e.pointerId);
+    rectRef.current = areaRef.current.getBoundingClientRect();
     keepAwake();
     setTouching(true);
     touchingRef.current = true;
     pending.current = position(e);
+    flushRef.current();
   }
 
   function onMove(e) {
-    if (!touching) return;
+    if (!touchingRef.current) return;
     e.preventDefault();
     pending.current = position(e);
+    flushRef.current();
   }
 
-  function onUp() {
+  function onUp(e) {
     setTouching(false);
     touchingRef.current = false;
+    rectRef.current = null;
     // In tilt mode the paddle keeps following the tilt; in touch mode it stops.
-    if (control === 'touch' || tiltStatus !== 'on') pending.current = null;
+    if (control === 'touch' || tiltStatus !== 'on') {
+      pending.current = { up: true, t: e?.timeStamp || performance.now() };
+      flushRef.current();
+    }
   }
 
   if (state === 'enter-code') {
@@ -374,6 +414,9 @@ export default function Pad({ code: initialCode }) {
         )}
 
         {banner && <span className="pad-banner">{banner}</span>}
+        <span className={`pad-link ${link}`} aria-live="polite">
+          {link === 'direct' ? '⚡ Direct' : link === 'connecting' ? 'Linking…' : 'Via server'}
+        </span>
       </div>
       {tiltOn && (
         <div className="tilt-bar">

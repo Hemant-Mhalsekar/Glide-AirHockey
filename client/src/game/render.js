@@ -193,6 +193,50 @@ function drawTable(ctx, theme) {
   ctx.restore();
 }
 
+// ----- Cached drawings -----
+// Glow (canvas shadowBlur) is slow to draw: redrawing it for the rails, goals,
+// paddles and puck every frame made high-resolution screens drop frames. So each
+// glowing piece is drawn once into an offscreen image at the screen's pixel density
+// and copied each frame, which is cheap. The cache resets when the size or theme changes.
+
+const cache = { key: '', px: 1, sprites: new Map() };
+const GLOW_MARGIN = 30; // room around a piece for its glow, in table units
+
+function prepareCache(ctx, theme) {
+  const m = ctx.getTransform();
+  const px = Math.max(0.25, Math.round(Math.hypot(m.a, m.b) * 20) / 20); // device px per table unit
+  const key = `${theme.label}|${px}`;
+  if (cache.key !== key) {
+    cache.key = key;
+    cache.px = px;
+    cache.sprites.clear();
+  }
+}
+
+/** A cached image `halfW`x`halfH` table units each side of its centre, drawn by draw(g). */
+function cached(id, halfW, halfH, draw) {
+  let sprite = cache.sprites.get(id);
+  if (!sprite) {
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.ceil(halfW * 2 * cache.px));
+    canvas.height = Math.max(1, Math.ceil(halfH * 2 * cache.px));
+    const g = canvas.getContext('2d');
+    g.scale(cache.px, cache.px);
+    g.translate(halfW, halfH);
+    draw(g);
+    sprite = { canvas, halfW, halfH };
+    cache.sprites.set(id, sprite);
+  }
+  return sprite;
+}
+
+/** Copy a cached image centred on (x, y), optionally scaled. */
+function blit(ctx, sprite, x, y, scale = 1) {
+  const w = sprite.halfW * scale;
+  const h = sprite.halfH * scale;
+  ctx.drawImage(sprite.canvas, x - w, y - h, w * 2, h * 2);
+}
+
 export const POWER_UP_COLORS = {
   big: '#facc15',
   freeze: '#7dd3fc',
@@ -215,8 +259,13 @@ function drawPaddle(ctx, paddle, color, theme, r = PADDLE_RADIUS) {
 function effectRing(ctx, paddle, r, color, dashed, time) {
   ctx.save();
   ctx.strokeStyle = color;
-  ctx.shadowColor = color;
-  ctx.shadowBlur = 12;
+  // A soft wide band under a crisp line looks like a glow without the cost of blur.
+  ctx.globalAlpha = 0.25;
+  ctx.lineWidth = 9;
+  ctx.beginPath();
+  ctx.arc(paddle.x, paddle.y, r + 7, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.globalAlpha = 1;
   ctx.lineWidth = 3;
   if (dashed) ctx.setLineDash([6, 5]);
   ctx.lineDashOffset = -time * 30;
@@ -269,8 +318,12 @@ function drawItem(ctx, item, theme, time) {
   // Gentle pulse; blinks in its last 2 seconds before it vanishes.
   const pulse = 1 + Math.sin(time * 5) * 0.06;
   if (item.timeLeft < 2 && Math.floor(time * 6) % 2 === 0) return;
-  glowCircle(ctx, item.x, item.y, ITEM_RADIUS * pulse, color, 22 * Math.max(theme.glow, 0.5));
-  drawIcon(ctx, item.type, item.x, item.y, ITEM_RADIUS * 0.8);
+  const half = ITEM_RADIUS + GLOW_MARGIN;
+  const sprite = cached(`item|${item.type}`, half, half, (g) => {
+    glowCircle(g, 0, 0, ITEM_RADIUS, color, 22 * Math.max(theme.glow, 0.5));
+    drawIcon(g, item.type, 0, 0, ITEM_RADIUS * 0.8);
+  });
+  blit(ctx, sprite, item.x, item.y, pulse);
 }
 
 function drawTrail(ctx, trail, theme) {
@@ -284,15 +337,26 @@ function drawTrail(ctx, trail, theme) {
 }
 
 function centreText(ctx, text, size, color, glow, y = TABLE.height / 2) {
+  const font = `800 ${size}px system-ui, -apple-system, Segoe UI, sans-serif`;
   ctx.save();
-  ctx.font = `800 ${size}px system-ui, -apple-system, Segoe UI, sans-serif`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = color;
-  ctx.shadowColor = color;
-  ctx.shadowBlur = 20 * glow;
-  ctx.fillText(text, TABLE.width / 2, y);
+  ctx.font = font;
+  const halfW = ctx.measureText(text).width / 2 + GLOW_MARGIN;
   ctx.restore();
+  const sprite = cached(
+    `text|${text}|${size}|${color}|${glow}`,
+    halfW,
+    size * 0.7 + GLOW_MARGIN,
+    (g) => {
+      g.font = font;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillStyle = color;
+      g.shadowColor = color;
+      g.shadowBlur = 20 * glow;
+      g.fillText(text, 0, 0);
+    },
+  );
+  blit(ctx, sprite, TABLE.width / 2, y);
 }
 
 /**
@@ -320,23 +384,38 @@ export function render(
   const shakeY = fx.shake > 0 ? (Math.random() - 0.5) * fx.shake : 0;
   ctx.translate(view.offsetX + shakeX, view.offsetY + shakeY);
   ctx.scale(view.scale, view.scale);
+  prepareCache(ctx, theme);
 
   ctx.save();
   if (flip) {
     ctx.translate(TABLE.width, TABLE.height);
     ctx.rotate(Math.PI);
   }
-  drawTable(ctx, theme);
+  const W = TABLE.width;
+  const H = TABLE.height;
+  const table = cached('table', W / 2 + GLOW_MARGIN, H / 2 + GLOW_MARGIN, (g) => {
+    g.translate(-W / 2, -H / 2);
+    drawTable(g, theme);
+  });
+  blit(ctx, table, W / 2, H / 2);
   drawTrail(ctx, fx.trail, theme);
   if (state.status !== STATUS.GOAL) {
-    glowCircle(ctx, state.puck.x, state.puck.y, PUCK_RADIUS, theme.puck, 18 * theme.glow);
+    const half = PUCK_RADIUS + GLOW_MARGIN;
+    const puck = cached('puck', half, half, (g) =>
+      glowCircle(g, 0, 0, PUCK_RADIUS, theme.puck, 18 * theme.glow),
+    );
+    blit(ctx, puck, state.puck.x, state.puck.y);
   }
   const time = fx.time ?? 0;
   if (state.item) drawItem(ctx, state.item, theme, time);
   [bottomColor, topColor].forEach((color, i) => {
     const paddle = state.paddles[i];
     const r = paddleRadius(state, i);
-    drawPaddle(ctx, paddle, color, theme, r);
+    const half = r + GLOW_MARGIN;
+    const sprite = cached(`paddle|${color}|${r.toFixed(1)}`, half, half, (g) =>
+      drawPaddle(g, { x: 0, y: 0 }, color, theme, r),
+    );
+    blit(ctx, sprite, paddle.x, paddle.y);
     if (hasEffect(state, 'freeze', 1 - i)) {
       effectRing(ctx, paddle, r, POWER_UP_COLORS.freeze, true, time);
     }
