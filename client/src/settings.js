@@ -21,7 +21,7 @@ function read(key) {
   }
 }
 
-export const DEFAULTS = {
+const DEFAULTS = {
   sound: true,
   volume: 0.8, // 0..1
   effects: true, // screen shake and goal flash

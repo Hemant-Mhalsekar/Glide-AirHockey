@@ -15,9 +15,9 @@ export default defineConfig(({ mode }) => ({
   // `vite --mode https` (npm run dev:https): serve over HTTPS with a self-signed
   // certificate. Phones only give tilt sensors to https:// pages.
   plugins: [react(), ...(mode === 'https' ? [basicSsl()] : [])],
-  // Pass SERVER_URL (the game server's address) through to the browser code,
-  // as well as the usual VITE_ variables. It is a public URL, not a secret.
-  envPrefix: ['VITE_', 'SERVER_URL'],
+  // Pass SERVER_URL (the game server's address) through to the browser code.
+  // It is a public URL, not a secret.
+  envPrefix: 'SERVER_URL',
   server: {
     host: true, // lets phones on the same Wi-Fi open the dev server
     proxy,

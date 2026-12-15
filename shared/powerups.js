@@ -9,19 +9,19 @@ export const POWER_UPS = {
   freeze: { label: 'Freeze', duration: 5 }, // your opponent's paddle slows right down
   turbo: { label: 'Turbo', duration: 8 }, // your hits send the puck faster
 };
-export const POWER_UP_IDS = Object.keys(POWER_UPS);
+const POWER_UP_IDS = Object.keys(POWER_UPS);
 
 export const ITEM_RADIUS = 18;
 export const ITEM_LIFETIME = 10; // seconds a pickup waits before vanishing
 export const SPAWN_DELAY = [6, 10]; // seconds between pickups (random in this range)
 export const BIG_SCALE = 1.45;
 export const FREEZE_SPEED = 0.4; // share of normal paddle speed while frozen
-export const TURBO_BOOST = 1.3; // puck speed multiplier on a Turbo hit
-export const TURBO_MAX_SPEED = MAX_PUCK_SPEED * 1.2;
-export const ANNOUNCE_SECONDS = 1.4; // how long "Big paddle!" shows
+const TURBO_BOOST = 1.3; // puck speed multiplier on a Turbo hit
+const TURBO_MAX_SPEED = MAX_PUCK_SPEED * 1.2;
+const ANNOUNCE_SECONDS = 1.4; // how long "Big paddle!" shows
 
 /** Repeatable random numbers stored in the state, so the server and tests agree. */
-export function nextRandom(state) {
+function nextRandom(state) {
   state.seed = (Math.imul(state.seed >>> 0, 1664525) + 1013904223) >>> 0;
   return state.seed / 2 ** 32;
 }

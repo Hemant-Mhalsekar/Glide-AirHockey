@@ -6,15 +6,14 @@
 
 export const TILT_RANGE_SIDE = 22; // degrees left/right from neutral to reach the table's edge
 export const TILT_RANGE_FORWARD = 18; // degrees forward/back from neutral to reach the end
-export const SMOOTHING = 0.35; // simple smoothing, kept for reference/tests (see OneEuro below)
 // One Euro filter settings (smoothing that adapts to speed): steady when the phone is
 // nearly still, quick when it moves fast.
-export const EURO_MIN_CUTOFF = 1.5; // Hz: smoothing at rest (lower = steadier, laggier)
-export const EURO_BETA = 25; // how fast smoothing lets go as speed rises (higher = snappier)
-export const EURO_D_CUTOFF = 1; // Hz: smoothing of the speed estimate
+const EURO_MIN_CUTOFF = 1.5; // Hz: smoothing at rest (lower = steadier, laggier)
+const EURO_BETA = 25; // how fast smoothing lets go as speed rises (higher = snappier)
+const EURO_D_CUTOFF = 1; // Hz: smoothing of the speed estimate
 export const FLICK_THRESHOLD = 13; // m/s² of acceleration (gravity removed) that counts as a flick
 export const FLICK_COOLDOWN_MS = 350;
-export const NO_SENSOR_TIMEOUT_MS = 1500;
+const NO_SENSOR_TIMEOUT_MS = 1500;
 
 const GRAVITY = 9.81;
 
@@ -64,12 +63,6 @@ export function createOneEuro({
     x += (value - x) * alpha(cutoff, dt);
     return x;
   };
-}
-
-/** Move a little of the way from the last position toward the new one (steadies shaky hands). */
-export function smooth(prev, next, k = SMOOTHING) {
-  if (!prev) return next;
-  return { x: prev.x + (next.x - prev.x) * k, y: prev.y + (next.y - prev.y) * k };
 }
 
 /**

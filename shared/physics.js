@@ -23,7 +23,7 @@ export function radiusOf(paddle) {
 }
 
 /** Limits for where a player's paddle may go: their own half only. */
-export function paddleBounds(player, r = PADDLE_RADIUS) {
+function paddleBounds(player, r = PADDLE_RADIUS) {
   const half = TABLE.height / 2;
   const minX = r;
   const maxX = TABLE.width - r;
@@ -46,7 +46,7 @@ export function speedOf(body) {
   return Math.hypot(body.vx, body.vy);
 }
 
-export function capSpeed(body, max = MAX_PUCK_SPEED) {
+function capSpeed(body, max = MAX_PUCK_SPEED) {
   const s = speedOf(body);
   if (s > max) {
     body.vx = (body.vx / s) * max;

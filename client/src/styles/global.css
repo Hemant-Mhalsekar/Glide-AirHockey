@@ -848,8 +848,6 @@ input[type='range']:focus-visible,
   --side: var(--top);
 }
 
-/* .at-bottom / .at-top say which half of the table the bench sits by. */
-
 .bench-head {
   display: flex;
   align-items: center;
